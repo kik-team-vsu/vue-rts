@@ -2,6 +2,18 @@
 <template>
   <div class="game-controls">
     <div v-if="!started" class="game-controls__banner game-controls__banner--menu">
+      <div>Режим игры</div>
+      <div class="game-controls__modes">
+        <button
+            v-for="m in modes"
+            :key="m.id"
+            :class="['game-controls__button', { 'game-controls__button--active': m.id === mode }]"
+            @mousedown.prevent
+            @click="() => setMode(m.id)">
+          {{ m.name }}
+        </button>
+      </div>
+      <div class="game-controls__hint">{{ modeInfo.hint }}</div>
       <div>Выберите сценарий</div>
       <button
           v-for="s in scenarios"
@@ -15,6 +27,7 @@
 
     <template v-else>
       <div class="game-controls__bar">
+        <span class="game-controls__mode">Режим: {{ modeInfo.name }}</span>
         <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => togglePause()">
           {{ paused ? 'Продолжить' : 'Пауза' }}
         </button>
@@ -27,7 +40,7 @@
       <div v-if="isGameOver" class="game-controls__banner game-controls__banner--menu">
         <div>Игра окончена</div>
         <div v-if="winner">Победила группа {{ winner }}</div>
-        <div v-else>Ничья: на карте никого не осталось</div>
+        <div v-else>{{ modeInfo.drawText }}</div>
         <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Начать заново</button>
         <button class="game-controls__button" @mousedown.prevent @click="() => openMenu()">Меню</button>
       </div>
@@ -39,17 +52,26 @@
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useStore } from 'vuex'
 import { SCENARIOS } from '@/game/scenarios'
+import { GAME_MODES, getModeInfo } from '@/game/modes'
+import type { GameMode } from '@/game/modes'
 
 const store = useStore()
 const scenarios = SCENARIOS
+const modes = GAME_MODES
 const started = computed<boolean>(() => store.getters['game/getStarted'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const scenarioId = computed<string>(() => store.getters['game/getScenarioId'])
 const isGameOver = computed<boolean>(() => store.getters['game/isGameOver'])
+const mode = computed<GameMode>(() => store.getters['game/getMode'])
+const modeInfo = computed(() => getModeInfo(mode.value))
 const winner = computed<number | null>(() => store.getters['game/getWinner'])
 
 const togglePause = () => {
   store.dispatch('game/togglePause')
+}
+
+const setMode = (id: GameMode) => {
+  store.dispatch('game/setMode', id)
 }
 
 const startScenario = (id: string) => {
@@ -104,6 +126,25 @@ onUnmounted(() => {
     &:hover {
       background: $panel-background-hover;
     }
+  }
+
+  &__modes {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  &__hint {
+    font-size: 14px;
+  }
+
+  &__mode {
+    align-self: center;
+    color: $panel-text-color;
+  }
+
+  &__button--active {
+    outline: 2px solid $panel-text-color;
   }
 
   &__banner {
