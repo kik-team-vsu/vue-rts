@@ -7,7 +7,7 @@ import { clampFootprintToMap, unitFootprint } from './spatial'
 import type { CollisionWorld, Footprint } from './spatial'
 import type { Point, Unit } from './types'
 
-const REPATH_SECONDS = 0.25
+export const REPATH_SECONDS = 0.25
 const MAX_FRAME_SECONDS = 0.1
 const margin = (unit: Unit) => unitFootprint(unit).halfWidth
 

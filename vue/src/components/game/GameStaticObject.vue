@@ -4,6 +4,7 @@
       class="game-static-object"
       :class="[{ 'game-static-object--selected': selected, 'game-static-object--constructing': construction !== null }, typeClass]"
       :style="style"
+      :data-object-id="object.id"
       @mousedown.left.stop="() => pushEmit()"
   >
     <div class="game-static-object__wall game-static-object__wall--left" :style="faces.leftWall" />

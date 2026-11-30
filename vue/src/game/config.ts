@@ -42,11 +42,11 @@ export const OBJECT_TYPES: Record<string, ObjectType | BuildingType> = {
   ore: { name: 'Руда', width: cells(1.5), height: cells(1.5), color: '#64748b', resource: 'ore', resourceAmount: 80, shape: 'rocks' },
   gold: { name: 'Золото', width: cells(1.5), height: cells(1.5), color: '#a8a29e', resource: 'gold', resourceAmount: 60, shape: 'rocks' },
   // Склад: сюда рабочие приносят добытый ресурс
-  warehouse: { name: 'Склад', width: cells(2), height: cells(2), color: '#713f12', wallHeight: 55, roofHeight: 30, roofColor: '#57534e', roofType: 'pyramid', size: 2, maxHp: 250, maxPerGroup: 2, buildSeconds: 8 },
+  warehouse: { name: 'Склад', width: cells(2), height: cells(2), color: '#713f12', wallHeight: 55, roofHeight: 30, roofColor: '#57534e', roofType: 'pyramid', size: 2, maxHp: 250, maxPerGroup: 2, buildSeconds: 8, storage: true },
 }
 
 export const UNIT_TYPES: Record<string, UnitType> = {
-  worker: { name: 'Рабочий', width: 24, height: 40, color: '#0000ff', speedPxPerSecond: 80, maxHp: 50, strength: 5, attackSpeed: 1, buildSeconds: 3, maxPerGroup: 6, terrain: 'land', weapon: 'hammer' },
+  worker: { name: 'Рабочий', width: 24, height: 40, color: '#0000ff', speedPxPerSecond: 80, maxHp: 50, strength: 5, attackSpeed: 1, buildSeconds: 3, maxPerGroup: 6, terrain: 'land', weapon: 'hammer', carryCapacity: 10 },
   warrior: { name: 'Воин', width: 32, height: 52, color: '#ff0000', speedPxPerSecond: 150, maxHp: 100, strength: 15, attackSpeed: 1.5, buildSeconds: 6, maxPerGroup: 10, terrain: 'land', weapon: 'axe' },
   boat: { name: 'Лодка', width: 84, height: 46, color: '#c2853b', speedPxPerSecond: 150, maxHp: 80, strength: 0, attackSpeed: 0, buildSeconds: 6, maxPerGroup: 5, terrain: 'water', shape: 'boat' },
   warship: { name: 'Военный корабль', width: 132, height: 72, color: '#8b9199', speedPxPerSecond: 110, maxHp: 250, strength: 30, attackSpeed: 1, buildSeconds: 8, maxPerGroup: 3, terrain: 'water', shape: 'warship' },
@@ -76,7 +76,7 @@ export const START_OBJECTS: StaticObject[] = [
   { id: 6, type: 'castle', group: 1, hp: 500, position: { x: -900, y: -200 } },
   { id: 7, type: 'castle', group: 2, hp: 500, position: { x: 600, y: 300 } },
   { id: 30, type: 'castle', group: 3, hp: 500, position: { x: 250, y: -1100 } },
-  { id: 18, type: 'tower', group: 1, hp: 120, position: { x: -675, y: 325 } },
+  { id: 18, type: 'tower', group: 1, hp: 120, position: { x: -500, y: -225 } },
   { id: 19, type: 'barracks', group: 2, hp: 350, position: { x: 325, y: 875 } },
   { id: 20, type: 'barracks', group: 3, hp: 350, position: { x: 625, y: -1125 } },
   { id: 21, type: 'tower', group: 3, hp: 120, position: { x: 875, y: -975 } },

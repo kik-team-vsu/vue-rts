@@ -2,7 +2,7 @@
 <template>
   <div
       class="game-unit"
-      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking }]"
+      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining }]"
       :style="style"
       @mousedown.left.stop="(event) => pushEmit(event)">
     <!-- плавающие суда стоят прямо в воде: у них нет тени на воде -->
@@ -19,6 +19,8 @@
         <div v-if="weapon === 'hammer'" class="game-unit__hammer" />
         <div v-else-if="weapon === 'axe'" class="game-unit__axe" />
       </div>
+      <!-- груз рабочего: узелок цвета ресурса в левой руке, пока рабочий его несёт -->
+      <div v-if="cargoColor" class="game-unit__cargo" :style="{ backgroundColor: cargoColor }" />
       <div class="game-unit__head" :style="{ backgroundColor: type.color }" />
     </template>
 
@@ -97,7 +99,7 @@ import { depthZIndex, worldToScreen } from '@/game/coords'
 import { overlaps, unitFootprint } from '@/game/spatial'
 import { bridgesOf } from '@/game/terrain'
 import { BOAT_DIMS, WARSHIP_DIMS, vesselGeometry } from '@/game/vessel'
-import type { Unit, UnitType } from '@/game/types'
+import type { ResourceType, Unit, UnitType } from '@/game/types'
 
 // Юнит: у пеших - человечек, у водных - лодка или корабль; точка position - центр на воде.
 // Компонент только рисует: данные юнита приходят из стора world через GameField и не меняются здесь
@@ -125,6 +127,18 @@ const walking = computed(() => !!props.unit.target && !!props.unit.path?.length 
 
 // Атака: юнит в режиме атаки и дошёл до цели (приказ движения снят), стоит и бьёт
 const attacking = computed(() => !!props.unit.isAttacking && !props.unit.target)
+
+// Добыча: рабочий стоит у месторождения и машет молотком
+const mining = computed(() => !!props.unit.isMining)
+
+// цвет груза - цвет ресурса, который несёт рабочий; без груза узелка нет
+const CARGO_COLORS: Record<ResourceType, string> = {
+  wood: '#a16207',
+  stone: '#e5e7eb',
+  ore: '#7dd3fc',
+  gold: '#fde047',
+}
+const cargoColor = computed(() => (props.unit.cargoType ? CARGO_COLORS[props.unit.cargoType] : ''))
 
 // Темп удара из attackSpeed: период одного замаха в секундах
 const strikePeriod = computed(() => (props.type.attackSpeed > 0 ? 1 / props.type.attackSpeed : 1))
@@ -214,6 +228,17 @@ $leg-step: 25deg;
     border-radius: 50%;
     background: $shadow-color;
     transform: translateY(50%);
+  }
+
+  // груз рабочего
+  &__cargo {
+    position: absolute;
+    left: 3px;
+    top: 32%;
+    width: 10px;
+    height: 13px;
+    border: 1px solid $outline-color;
+    border-radius: 3px;
   }
 
   &__leg {
@@ -381,8 +406,9 @@ $leg-step: 25deg;
   }
 
   // Удар пешего: замах правой рукой наружу и взмах поперёк тела,
-  // темп - период из attackSpeed юнита
-  &--attacking > &__arm--right {
+  // темп - период из attackSpeed юнита. Добыча - те же замахи молотком
+  &--attacking > &__arm--right,
+  &--mining > &__arm--right {
     animation: strike var(--strike-period, 1s) ease-in-out infinite;
   }
 }

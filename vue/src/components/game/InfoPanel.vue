@@ -11,6 +11,8 @@
         <div>Сила: {{ unitType.strength }}</div>
         <div>Скорость атаки: {{ unitType.attackSpeed }}</div>
         <div v-if="unitWeapon">Орудие: {{ unitWeapon }}</div>
+        <div v-if="unitCapacity">Грузоподъёмность: {{ unitCapacity }}</div>
+        <div v-if="unitCargo">Груз: {{ unitCargo }}</div>
         <div>Скорость: {{ unitSpeed }}</div>
         <div>Местность: {{ unitTerrain }}</div>
         <div>{{ unitAction }}</div>
@@ -18,6 +20,11 @@
       <template v-else-if="buildingType">
         <div>Жизни: {{ selected.hp }} / {{ buildingType.maxHp }}</div>
         <div>Размер: {{ buildingType.size }}×{{ buildingType.size }}</div>
+        <!-- склад хранит запас ресурсов своей группы -->
+        <template v-if="buildingType.storage">
+          <div>Запас группы:</div>
+          <div v-for="(name, resource) in RESOURCE_NAMES" :key="resource">{{ name }}: {{ stock[resource] }}</div>
+        </template>
       </template>
       <template v-else-if="depositResource">
         <div>Ресурс: {{ RESOURCE_NAMES[depositResource] }}</div>
@@ -33,9 +40,10 @@
     <template v-else>
       <div>ЛКМ — выбрать</div>
       <div>ЛКМ с протяжкой — выбрать юнитов рамкой</div>
-      <div>Shift + ЛКМ — добавить или убрать юнита</div>
-      <div>ПКМ — идти</div>
-      <div>Shift + ПКМ — добавить точку в очередь</div>
+        <div>Shift + ЛКМ — добавить или убрать юнита</div>
+        <div>ПКМ — идти</div>
+        <div>ПКМ по месторождению — рабочий добывает и возит на склад</div>
+        <div>Shift + ПКМ — добавить точку в очередь</div>
       <div>Зажать ПКМ — вести юнитов за курсором</div>
       <div>Курсор к краю экрана — камера</div>
       <div>Зажать колёсико — двигать камеру</div>
@@ -116,6 +124,24 @@ const RESOURCE_NAMES = {
   gold: 'Золото',
 }
 
+// грузоподъёмность юнита: сколько единиц ресурса он несёт (есть только у рабочих)
+const unitCapacity = computed(() => unitType.value?.carryCapacity)
+
+// груз рабочего: какой ресурс и сколько единиц из грузоподъёмности он несёт
+const unitCargo = computed(() => {
+  const carrier = unit.value
+  if (!carrier?.cargo || !carrier.cargoType) {
+    return undefined
+  }
+  return `${RESOURCE_NAMES[carrier.cargoType]} ${carrier.cargo} / ${unitCapacity.value}`
+})
+
+// запас ресурсов группы выбранного склада: рабочие группы сдали его на склад
+const stock = computed(() => {
+  const group = selected.value?.group
+  return buildingType.value?.storage && group ? store.getters['world/getResources'](group) : {}
+})
+
 const groupName = computed(() => {
   if (selected.value && selected.value.group > 0) {
     return 'Группа: ' + selected.value.group
@@ -164,6 +190,14 @@ const queuedCount = computed(() => (unit.value ? store.getters['events/getByActo
 const unitAction = computed(() => {
   if (!unit.value) {
     return undefined
+  }
+  // добыча: у месторождения рабочий машет молотком, а иначе идёт - с грузом на склад, за грузом к месторождению
+  if (currentEvent.value?.type === 'mining') {
+    if (!unit.value.isMining) {
+      return unit.value.cargo ? 'Везёт груз на склад' : 'Идёт добывать ресурс'
+    }
+    const deposit = store.getters['world/getById'](currentEvent.value.targetId)
+    return deposit ? `Добывает: ${RESOURCE_NAMES[OBJECT_TYPES[deposit.type].resource]}` : 'Добывает ресурс'
   }
   if (currentEvent.value?.type === 'move') {
     return queuedCount.value > 0 ? `Движется, в очереди ещё ${queuedCount.value}` : 'Движется'
