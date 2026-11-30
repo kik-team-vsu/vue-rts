@@ -1,12 +1,15 @@
-import { OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
+import { UNIT_TYPES } from '@/game/config'
 import { ATTACK_RANGE, CLICK_RADIUS, attackRange, distanceToBuilding, isAttackableBuilding } from '@/game/combat'
-import { clampUnitTarget } from '@/game/movement'
-import { unitFootprint } from '@/game/spatial'
+import { MINING_RANGE, canMine, carryCapacity, isDeposit, nearestWarehouse, resourceOf } from '@/game/mining'
+import { REPATH_SECONDS, clampUnitTarget } from '@/game/movement'
+import { isInsideFootprint, unitFootprint } from '@/game/spatial'
 
 // Хранилище текущих событий (формат - GameEvent в game/types.ts).
 // Игрок и сценарии только создают события, а применяет их к элементам карты игровой цикл (engine/tick):
 // событие move при старте прокладывает юниту маршрут (A* из game/pathfinding), а когда юнит дошёл - завершается.
 // Событие attack гонится за целью (юнит или здание): в радиусе атаки юнит стоит и бьёт, завершается смертью цели.
+// Событие mining (добыча) водит рабочего между месторождением и складом группы: он набирает груз до
+// грузоподъёмности и сдаёт его на склад; завершается, когда месторождение исчерпано и груз сдан.
 
 const MUTATIONS = {
   ADD: 'ADD',
@@ -31,6 +34,9 @@ const FORMATION_STEP = 40
 // сколько маршрутов прокладываем за один кадр: дальний A* заметно дороже мгновенного,
 // и большая группа растягивается на пару кадров вместо одного длинного зависания
 const ROUTES_PER_TICK = 4
+
+// одна ли это точка: событие добычи хранит точку своей текущей цели (месторождение или склад)
+const samePoint = (a, b) => !!a && a.x === b.x && a.y === b.y
 
 // Точки для группы юнитов вокруг point: квадратный строй, чтобы юниты не сбивались в одну точку
 const formationTargets = (units, point) => {
@@ -113,7 +119,8 @@ export default {
         event.started = true
       }
     },
-    // цель события сдвинулась: атака догоняет цель по её текущей позиции
+    // цель события сдвинулась: атака догоняет цель по её текущей позиции,
+    // добыча переходит к следующей цели (месторождение или склад)
     [MUTATIONS.SET_EVENT_TARGET]: (state, { id, target }) => {
       const event = state.list.find((e) => e.id === id)
       if (event) {
@@ -174,9 +181,10 @@ export default {
       })
       dispatch('startPending')
     },
-    // Приказ по ПКМ игрока: чужой юнит под курсором или чужое здание - приказ атаки, иначе идём к точке строем.
-    // append - добавить приказ в конец очереди (Shift + ПКМ)
-    orderByClick: ({ dispatch, rootGetters }, { actorIds, point, append = false }) => {
+    // Приказ по ПКМ игрока: чужой юнит под курсором или чужое здание - приказ атаки, месторождение - добыча
+    // для рабочих, иначе идём к точке строем. append - добавить приказ в конец очереди (Shift + ПКМ).
+    // objectId - статичный объект, по чьему спрайту кликнули (его распознаёт GameField)
+    orderByClick: ({ dispatch, rootGetters }, { actorIds, point, append = false, objectId = null }) => {
       if (!rootGetters['game/isRunning'] || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)) {
         return
       }
@@ -184,20 +192,26 @@ export default {
       if (!units.length) {
         return
       }
-      // Цель под курсором ищется один раз до цикла: юнит в радиусе клика,
-      // иначе здание, внутри основания которого попал клик
+      const objects = rootGetters['world/getObjects']
+      const isTarget = (object) => isAttackableBuilding(object) || isDeposit(object)
       const clickedUnit = rootGetters['world/getUnits'].find((u) =>
         Math.abs(u.position.x - point.x) < CLICK_RADIUS && Math.abs(u.position.y - point.y) < CLICK_RADIUS)
-      const clickedBuilding = clickedUnit ? null : rootGetters['world/getObjects'].find((o) => isAttackableBuilding(o) &&
-        Math.abs(o.position.x - point.x) < OBJECT_TYPES[o.type].width / 2 &&
-        Math.abs(o.position.y - point.y) < OBJECT_TYPES[o.type].height / 2)
-      const clickedTarget = clickedUnit ?? clickedBuilding
+      const clickedObject = clickedUnit ? null
+        : objects.find((o) => o.id === objectId && isDeposit(o)) ?? objects.find((o) => isTarget(o) && isInsideFootprint(o, point))
+      const clickedTarget = clickedUnit ?? clickedObject
 
-      const attackers = clickedTarget ? units.filter((unit) => clickedTarget.group !== unit.group) : []
-      // строю остаются только идущие: места в строю не уходят атакующим
-      const movers = units.filter((unit) => !attackers.includes(unit))
+      // строю остаются только идущие: места в строю не уходят ни атакующим, ни добытчикам
+      const attackers = clickedTarget && !isDeposit(clickedTarget)
+        ? units.filter((unit) => clickedTarget.group !== unit.group)
+        : []
+      // месторождение добывают рабочие - у них есть грузоподъёмность
+      const miners = isDeposit(clickedObject) ? units.filter((unit) => canMine(unit)) : []
+      const movers = units.filter((unit) => !attackers.includes(unit) && !miners.includes(unit))
       attackers.forEach((unit) => {
         dispatch('create', { type: 'attack', actorId: unit.id, target: { ...clickedTarget.position }, targetId: clickedTarget.id, append })
+      })
+      miners.forEach((unit) => {
+        dispatch('create', { type: 'mining', actorId: unit.id, target: { ...clickedObject.position }, targetId: clickedObject.id, append })
       })
       if (movers.length) {
         const targets = formationTargets(movers, point)
@@ -207,12 +221,13 @@ export default {
       }
       dispatch('startPending')
     },
-    // Запустить новые активные события движения (move и attack): проложить маршрут.
+    // Запустить новые активные события с маршрутом (move, attack и mining): проложить маршрут.
     // Юниты, начавшие движение в одном кадре, не получают одно и то же место назначения (reserved).
     // Остальные события подберёт следующий кадр: цикл зовёт startPending каждый тик
     startPending: ({ getters, commit, rootGetters }) => {
       const reserved = []
-      const pending = getters.getActive.filter((e) => (e.type === 'move' || e.type === 'attack') && !e.started)
+      const pending = getters.getActive.filter((e) =>
+        (e.type === 'move' || e.type === 'attack' || e.type === 'mining') && !e.started)
       for (const event of pending.slice(0, ROUTES_PER_TICK)) {
         commit('world/SET_UNIT_TARGET', {
           id: event.actorId,
@@ -269,6 +284,59 @@ export default {
             isAttacking: true,
           }, { root: true })
         }
+      }
+    },
+    // Каждый кадр до движения - добыча не зависит от приказов на движение.
+    // Рабочий идёт к месторождению, набирает груз до грузоподъёмности, везёт его на склад группы, сдаёт
+    // и возвращается, пока в месторождении есть ресурс. Куда идти сейчас, решает груз рабочего:
+    // полный груз (или другой ресурс в руках) - на склад, иначе - к месторождению
+    updateMining: ({ getters, commit, dispatch, rootGetters }, secondsPassed) => {
+      const objects = rootGetters['world/getObjects']
+      const isBuilt = (object) => !rootGetters['world/getConstructionByObject'](object.id)
+      for (const event of getters.getActive.filter((e) => e.type === 'mining' && e.started)) {
+        const unit = rootGetters['world/getById'](event.actorId)
+        const deposit = rootGetters['world/getById'](event.targetId)
+        const depleted = !isDeposit(deposit)
+        // Рабочий пропал, либо месторождение исчерпано и исчезло, а груза нет: приказ выполнен
+        if (!unit || (depleted && !unit.cargo)) {
+          if (unit) commit('world/STOP_MINING', unit.id, { root: true })
+          dispatch('complete', event.id)
+          continue
+        }
+        const delivering = unit.cargo > 0 &&
+          (depleted || unit.cargo >= carryCapacity(unit) || unit.cargoType !== resourceOf(deposit))
+        const goal = delivering ? nearestWarehouse(objects, unit, isBuilt) : deposit
+        if (!goal) {
+          // У группы нет готового склада (не построен или разрушен): рабочий стоит и ждёт с грузом
+          if (unit.target) {
+            commit('world/STOP_UNIT', unit.id, { root: true })
+          }
+          commit('world/STOP_MINING', unit.id, { root: true })
+          continue
+        }
+        // В радиусе стоим и работаем: добываем или сдаём груз, приказ движения больше не нужен
+        if (distanceToBuilding(unit, goal) <= MINING_RANGE) {
+          if (unit.target) commit('world/STOP_UNIT', unit.id, { root: true })
+          if (delivering) {
+            commit('world/STORE_CARGO', unit.id, { root: true })
+          } else {
+            commit('world/MINE_RESOURCE', { unitId: unit.id, depositId: deposit.id, secondsPassed }, { root: true })
+          }
+          continue
+        }
+        const changed = !samePoint(event.target, goal.position)
+        if (unit.target && !changed) {
+          continue
+        }
+        if (changed) {
+          commit(MUTATIONS.SET_EVENT_TARGET, { id: event.id, target: { ...goal.position } })
+        } else {
+          commit('world/WAIT_UNIT', { id: unit.id, secondsPassed }, { root: true })
+          if ((unit.blockedFor ?? 0) + secondsPassed < REPATH_SECONDS) {
+            continue
+          }
+        }
+        commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...goal.position } }, { root: true })
       }
     },
     // Каждый кадр после движения: событие move выполнено, если юнит дошёл или пути нет; юнит пропал - событие тоже.

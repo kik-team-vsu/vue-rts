@@ -1,10 +1,12 @@
 import { SCENARIOS } from '@/game/scenarios'
+import { DEFAULT_MODE, GAME_MODES, getAliveGroupsByMode } from '@/game/modes'
 
-// Партия: выбранный сценарий, меню, пауза, время сценария и конец игры.
+// Партия: сценарий, режим игры, меню, пауза, время сценария и конец игры.
 // Сами элементы карты лежат в сторе world, выбор игрока - в сторе selection.
 
 const MUTATIONS = {
   SET_PAUSED: 'SET_PAUSED',
+  SET_MODE: 'SET_MODE',
   START_SCENARIO: 'START_SCENARIO',
   OPEN_MENU: 'OPEN_MENU',
   ADVANCE_SCENARIO: 'ADVANCE_SCENARIO',
@@ -20,6 +22,8 @@ export default {
       // События сценария по времени, которые ещё не наступили
       pendingEvents: [],
       scenarioId: SCENARIOS[0].id,
+      // Режим игры из game/modes, от него зависит конец игры
+      mode: DEFAULT_MODE,
     }
   },
   getters: {
@@ -28,18 +32,23 @@ export default {
     isRunning: (state, getters) => state.started && !getters.isGameOver,
     getPaused: (state) => state.paused,
     getScenarioId: (state) => state.scenarioId,
-    // Живые группы (юниты или здания, группа 0 не считается) - из стора world;
-    // конец игры, когда осталась одна группа
-    getWinner: (state, getters, rootState, rootGetters) => {
-      const alive = rootGetters['world/getAliveGroups']
+    getMode: (state) => state.mode,
+    // Живые группы по правилу режима, юниты и здания берём из стора world
+    getAliveGroups: (state, getters, rootState, rootGetters) =>
+      getAliveGroupsByMode(state.mode, rootGetters['world/getUnits'], rootGetters['world/getObjects']),
+    // Победитель есть, когда осталась одна группа
+    getWinner: (state, getters) => {
+      const alive = getters.getAliveGroups
       return alive.length === 1 ? alive[0] : null
     },
-    isGameOver: (state, getters, rootState, rootGetters) =>
-      state.started && rootGetters['world/getAliveGroups'].length <= 1,
+    isGameOver: (state, getters) => state.started && getters.getAliveGroups.length <= 1,
   },
   mutations: {
     [MUTATIONS.SET_PAUSED]: (state, paused) => {
       state.paused = paused
+    },
+    [MUTATIONS.SET_MODE]: (state, mode) => {
+      state.mode = mode
     },
     [MUTATIONS.START_SCENARIO]: (state, scenario) => {
       state.paused = false
@@ -63,6 +72,10 @@ export default {
     togglePause: ({ state, commit, dispatch }) => {
       commit(MUTATIONS.SET_PAUSED, !state.paused)
       if (state.paused) dispatch('construction/cancel', null, { root: true })
+    },
+    // Выбрать режим игры в меню; если такого режима нет, ничего не делаем
+    setMode: ({ commit }, mode) => {
+      if (GAME_MODES.some((m) => m.id === mode)) commit(MUTATIONS.SET_MODE, mode)
     },
     // Запустить сценарий по id
     loadScenario: ({ commit, dispatch }, id) => {
