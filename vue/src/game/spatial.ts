@@ -44,6 +44,13 @@ export const squareFootprint = (position: Point, margin: number): Footprint => (
   position, halfWidth: margin, halfHeight: margin,
 })
 
+// Точка внутри основания статичного объекта (в его прямоугольнике width × height)
+export const isInsideFootprint = (object: StaticObject, point: Point): boolean => {
+  const type = OBJECT_TYPES[object.type]
+  return Math.abs(object.position.x - point.x) < type.width / 2 &&
+    Math.abs(object.position.y - point.y) < type.height / 2
+}
+
 const isValidFootprint = (area: Footprint): boolean =>
   !!area.position && Number.isFinite(area.position.x) && Number.isFinite(area.position.y) &&
   Number.isFinite(area.halfWidth) && Number.isFinite(area.halfHeight) &&

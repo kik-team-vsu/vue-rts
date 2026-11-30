@@ -20,7 +20,8 @@ import { useStore } from 'vuex'
 import { lineStyle, worldToScreen } from '@/game/coords'
 import type { GameEvent, Point, Unit } from '@/game/types'
 
-// Приказы выбранных юнитов: только рисует события и маршруты из стора, ничего не меняет
+// Приказы выбранных юнитов: только рисует события и маршруты из стора, ничего не меняет.
+// Добыча рисуется как движение: линия ведёт к текущей цели рабочего - месторождению или складу
 const store = useStore()
 const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
 
@@ -45,7 +46,7 @@ const orders = computed(() => {
     const queue: GameEvent[] = store.getters['events/getByActor'](unit.id)
     let from = unit.position
     for (const event of queue) {
-      if (event.type !== 'move' || !event.target) {
+      if ((event.type !== 'move' && event.type !== 'mining') || !event.target) {
         continue
       }
       // текущее событие: маршрут в обход препятствий; следующие по очереди - прямо от прошлой точки
