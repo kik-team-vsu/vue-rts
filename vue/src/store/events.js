@@ -271,6 +271,7 @@ export default {
             targetId: target.id,
             damage: stats.strength * stats.attackSpeed * secondsPassed,
           }, { root: true })
+          commit('stats/NOTE_HIT', { targetId: target.id, group: unit.group }, { root: true })
           continue
         }
         // Цель жива, но отошла от точки приказа дальше дальности атаки - догоняем по текущей позиции.
@@ -318,6 +319,7 @@ export default {
         if (distanceToBuilding(unit, goal) <= MINING_RANGE) {
           if (unit.target) commit('world/STOP_UNIT', unit.id, { root: true })
           if (delivering) {
+            commit('stats/ADD_COLLECTED', { group: unit.group, type: unit.cargoType, amount: unit.cargo }, { root: true })
             commit('world/STORE_CARGO', unit.id, { root: true })
           } else {
             commit('world/MINE_RESOURCE', { unitId: unit.id, depositId: deposit.id, secondsPassed }, { root: true })
