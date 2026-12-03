@@ -384,6 +384,8 @@ export default {
             }
             const dead = [...state.units, ...state.objects].filter((o) =>
                 (o.hp !== undefined && o.hp <= 0) || (o.amount !== undefined && o.amount <= 0))
+            // Погибших от ударов засчитываем в статистику; самоуничтожение и пустые месторождения не считаем
+            dead.filter((o) => o.hp !== undefined && o.hp <= 0).forEach((o) => dispatch('stats/recordKill', o, {root: true}))
             dead.forEach((o) => dispatch('destroyObject', o.id))
         },
         moveUnits: ({state, commit, rootState, rootGetters}, secondsPassed) => {

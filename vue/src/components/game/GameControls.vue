@@ -28,6 +28,7 @@
     <template v-else>
       <div class="game-controls__bar">
         <span class="game-controls__mode">Режим: {{ modeInfo.name }}</span>
+        <button class="game-controls__button" @mousedown.prevent @click="() => showStats = !showStats">Статистика</button>
         <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => togglePause()">
           {{ paused ? 'Продолжить' : 'Пауза' }}
         </button>
@@ -37,10 +38,15 @@
 
       <div v-if="paused && !isGameOver" class="game-controls__banner">Пауза</div>
 
+      <div v-if="showStats && !isGameOver" class="game-controls__stats">
+        <GameStats />
+      </div>
+
       <div v-if="isGameOver" class="game-controls__banner game-controls__banner--menu">
         <div>Игра окончена</div>
         <div v-if="winner">Победила группа {{ winner }}</div>
         <div v-else>{{ modeInfo.drawText }}</div>
+        <GameStats />
         <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Начать заново</button>
         <button class="game-controls__button" @mousedown.prevent @click="() => openMenu()">Меню</button>
       </div>
@@ -49,14 +55,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStore } from 'vuex'
 import { SCENARIOS } from '@/game/scenarios'
+import GameStats from '@/components/game/GameStats.vue'
 import { GAME_MODES, getModeInfo } from '@/game/modes'
 import type { GameMode } from '@/game/modes'
 
 const store = useStore()
 const scenarios = SCENARIOS
+const showStats = ref(false)
 const modes = GAME_MODES
 const started = computed<boolean>(() => store.getters['game/getStarted'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
@@ -132,6 +140,17 @@ onUnmounted(() => {
     display: flex;
     justify-content: center;
     gap: 8px;
+  }
+
+  &__stats {
+    position: absolute;
+    top: 70px;
+    right: 20px;
+    padding: 10px 14px;
+    border-radius: $banner-radius;
+    background: $banner-background;
+    color: $panel-text-color;
+    pointer-events: auto;
   }
 
   &__hint {
