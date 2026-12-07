@@ -25,7 +25,7 @@
           :key="building.id"
           class="command-panel__button command-panel__button--build"
           :aria-pressed="buildingType === building.id"
-          :disabled="paused || isBuildingAtLimit(building.id)"
+          :disabled="paused || isBuildingAtLimit(building.id) || !canAfford(stock, building.cost)"
           @mousedown.prevent
           @click="startBuilding(building.id)">
         <span class="command-panel__label">{{ building.name }} {{ building.size }}×{{ building.size }} ({{ buildingCount(building.id) }}/{{ building.maxPerGroup }})</span>
