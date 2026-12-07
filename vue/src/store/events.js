@@ -1,5 +1,6 @@
+import { toRaw } from 'vue'
 import { UNIT_TYPES } from '@/game/config'
-import { ATTACK_RANGE, CLICK_RADIUS, attackRange, distanceToBuilding, isAttackableBuilding } from '@/game/combat'
+import { ATTACK_RANGE, CLICK_RADIUS, attackRange, canAutoAttack, distanceToBuilding, isAttackableBuilding, nearestEnemy } from '@/game/combat'
 import { MINING_RANGE, canMine, carryCapacity, isDeposit, nearestWarehouse, resourceOf } from '@/game/mining'
 import { REPATH_SECONDS, clampUnitTarget } from '@/game/movement'
 import { isInsideFootprint, unitFootprint } from '@/game/spatial'
@@ -220,6 +221,19 @@ export default {
         })
       }
       dispatch('startPending')
+    },
+    updateAutoAttack: ({ state, dispatch, rootGetters }) => {
+      const units = toRaw(rootGetters['world/getUnits'])
+      const busy = new Set(state.list.map((e) => e.actorId))
+      for (const unit of units) {
+        if (busy.has(unit.id) || !canAutoAttack(unit)) {
+          continue
+        }
+        const enemy = nearestEnemy(unit, units)
+        if (enemy) {
+          dispatch('create', { type: 'attack', actorId: unit.id, target: { ...enemy.position }, targetId: enemy.id })
+        }
+      }
     },
     // Запустить новые активные события с маршрутом (move, attack и mining): проложить маршрут.
     // Юниты, начавшие движение в одном кадре, не получают одно и то же место назначения (reserved).

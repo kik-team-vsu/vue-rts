@@ -56,6 +56,8 @@ export default {
         return
       }
       dispatch('game/runScenarioEvents', secondsPassed, { root: true })
+      // юнит без приказов сам атакует врага в пределах обзора
+      dispatch('events/updateAutoAttack', null, { root: true })
       dispatch('events/startPending', null, { root: true })
       // атака до движения: догоняем цель, в радиусе стоим и бьём
       dispatch('events/updateAttacks', secondsPassed, { root: true })
