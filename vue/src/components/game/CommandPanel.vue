@@ -25,11 +25,17 @@
           :key="building.id"
           class="command-panel__button command-panel__button--build"
           :aria-pressed="buildingType === building.id"
-          :disabled="paused || isBuildingAtLimit(building.id)"
+          :disabled="paused || isBuildingAtLimit(building.id) || !canAfford(stock, building.cost)"
           @mousedown.prevent
           @click="startBuilding(building.id)">
-        {{ building.name }} {{ building.size }}×{{ building.size }}
-        ({{ buildingCount(building.id) }}/{{ building.maxPerGroup }})
+        <span class="command-panel__label">{{ building.name }} {{ building.size }}×{{ building.size }} ({{ buildingCount(building.id) }}/{{ building.maxPerGroup }})</span>
+        <span class="command-panel__cost">
+          <span
+              v-for="part in costParts(building.cost, stock)"
+              :key="part.resource"
+              class="command-panel__part"
+              :class="{ 'command-panel__part--missing': part.missing }">{{ part.text }}</span>
+        </span>
       </button>
     </div>
     <template v-if="buildingType">
@@ -41,7 +47,7 @@
         :key="command.id"
         class="command-panel__button"
         :class="{ 'command-panel__button--spawn': command.action === 'world/spawnUnit' }"
-        :disabled="command.action === 'world/spawnUnit' && (isProducing || isConstructing || isAtLimit(command.payload))"
+        :disabled="command.action === 'world/spawnUnit' && (isProducing || isConstructing || isAtLimit(command.payload) || isUnaffordable(command.payload))"
         @mousedown.prevent
         @click="() => run(command)">
       <span
@@ -49,6 +55,13 @@
           class="command-panel__progress"
           :style="{ width: progressPercent + '%' }" />
       <span class="command-panel__label">{{ buttonLabel(command) }}</span>
+      <span v-if="command.payload" class="command-panel__cost">
+        <span
+            v-for="part in costParts(UNIT_TYPES[command.payload].cost, spawnStock)"
+            :key="part.resource"
+            class="command-panel__part"
+            :class="{ 'command-panel__part--missing': part.missing }">{{ part.text }}</span>
+      </span>
     </button>
   </div>
 </template>
@@ -58,7 +71,8 @@ import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { COMMANDS, GROUP_PALETTE, OBJECT_TYPES, UNIT_TYPES, PLAYER_GROUP, groupColor } from '@/game/config'
 import { getBuildingType } from '@/game/building'
-import type { Command, ProductionJob, StaticObject, Unit } from '@/game/types'
+import { canAfford, emptyStock } from '@/game/mining'
+import type { Command, ProductionJob, ResourceCost, ResourceType, StaticObject, Unit } from '@/game/types'
 
 const store = useStore()
 const isRunning = computed<boolean>(() => store.getters['game/isRunning'])
@@ -66,7 +80,7 @@ const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const buildingType = computed<string | null>(() => store.getters['construction/getTypeId'])
 const buildings = Object.keys(OBJECT_TYPES).flatMap((id) => {
   const type = getBuildingType(id)
-  return type ? [{ id, name: type.name, size: type.size, maxPerGroup: type.maxPerGroup }] : []
+  return type ? [{ id, name: type.name, size: type.size, maxPerGroup: type.maxPerGroup, cost: type.cost }] : []
 })
 const startBuilding = (typeId: string) => store.dispatch('construction/start', typeId)
 const cancelBuilding = () => store.dispatch('construction/cancel')
@@ -76,6 +90,26 @@ const selectedGroup = computed<number>(() => store.getters['construction/getGrou
 const groups = GROUP_PALETTE.map((_, index) => index + 1)
 const chooseGroup = (group: number) => store.dispatch('construction/setGroup', group)
 const groupTitle = (group: number) => group === PLAYER_GROUP ? `Группа ${group} (игрок)` : `Группа ${group}`
+
+const RESOURCE_SHORT: Record<ResourceType, string> = {
+  wood: 'дерево',
+  stone: 'камень',
+  ore: 'руда',
+  gold: 'золото',
+}
+
+const resourcePart = (resource: ResourceType, amount: number | undefined, stock?: Record<ResourceType, number>) => ({
+  resource,
+  text: `${RESOURCE_SHORT[resource]} ${amount}`,
+  missing: (stock?.[resource] ?? 0) < (amount ?? 0),
+})
+
+// Запас ресурсов выбранной группы
+const stock = computed<Record<ResourceType, number>>(() =>
+    store.getters['world/getResources'](selectedGroup.value) ?? emptyStock())
+
+const costParts = (cost: ResourceCost, groupStock?: Record<ResourceType, number>) =>
+    (Object.keys(cost) as ResourceType[]).map((resource) => resourcePart(resource, cost[resource], groupStock))
 
 // Сколько живых зданий этого типа уже есть у выбранной группы: у каждой группы свой лимит
 const buildingCount = (typeId: string) =>
@@ -121,6 +155,13 @@ const unitCount = (unitType?: string) => {
 
 const isAtLimit = (unitType?: string) =>
     unitType !== undefined && unitCount(unitType) >= UNIT_TYPES[unitType].maxPerGroup
+
+const spawnStock = computed<Record<ResourceType, number> | undefined>(() => {
+  const building = selected.value
+  return building ? store.getters['world/getResources'](building.group) : undefined
+})
+const isUnaffordable = (unitType?: string) =>
+    unitType !== undefined && !canAfford(spawnStock.value, UNIT_TYPES[unitType].cost)
 
 // Подпись кнопки спавна: счётчик по лимиту, а во время производства - проценты готовности
 const buttonLabel = (command: Command) => {
@@ -202,6 +243,24 @@ const run = (command: Command) => {
     &[aria-pressed='true'] {
       opacity: 1;
       box-shadow: inset 0 0 0 2px #fff;
+    }
+  }
+
+  &__cost {
+    position: relative;
+    display: block;
+    color: $panel-text-color;
+    font-size: 13px;
+  }
+
+  &__part {
+    & + &::before {
+      content: ' · ';
+    }
+
+    &--missing {
+      color: $warning-color;
+      font-weight: bold;
     }
   }
 

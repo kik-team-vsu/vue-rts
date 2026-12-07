@@ -11,6 +11,9 @@ export type TerrainType = 'land' | 'water' | 'mountain'
 // ресурсы, которые добывают из месторождений
 export type ResourceType = 'wood' | 'stone' | 'ore' | 'gold'
 
+// цена юнита или здания
+export type ResourceCost = Partial<Record<ResourceType, number>>
+
 // тип зоны на карте: озеро и река (оба - вода для юнитов) или горы;
 // песчаный берег не задаётся вручную - он генерируется вокруг воды при сборке карты
 export type TerrainZoneType = 'lake' | 'river' | 'mountain'
@@ -51,6 +54,7 @@ export interface BuildingType extends ObjectType {
   spawns?: string[]
   maxPerGroup: number // максимум живых зданий этого типа у одной группы: строительство запрещается
   buildSeconds: number // сколько секунд здание строится после установки
+  cost: ResourceCost // цена постройки здания
 }
 
 export interface UnitType extends ObjectType {
@@ -65,6 +69,7 @@ export interface UnitType extends ObjectType {
   weapon?: 'axe' | 'hammer' // инструмент в руке человечка. Если не задан, то рука пустая
   footprint?: number // сторона квадрата столкновений; по умолчанию width (у длинных кораблей уже спрайта)
   carryCapacity?: number // грузоподъёмность: сколько единиц ресурса несёт юнит. Без поля юнит не добывает
+  cost: ResourceCost // цена создания юнита
 }
 
 // Задание производства: здание buildingId создаёт юнита типа unitType,

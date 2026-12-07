@@ -1,9 +1,7 @@
-// Общая логика для добычи ресурсов.
-// Перемещением рабочего между месторождением и складом заведает стор событий (events/updateMining),
-// здесь только правила: что считается месторождением, какой склад принимает груз и как ресурс переходит в груз
+// Общая логика для работы с ресурсами
 
 import { OBJECT_TYPES, UNIT_TYPES } from './config'
-import type { GameObject, ResourceType, StaticObject, Unit } from './types'
+import type { GameObject, ResourceCost, ResourceType, StaticObject, Unit } from './types'
 
 // сколько секунд добывается одна единица ресурса
 export const MINING_SECONDS_PER_UNIT = 1
@@ -14,6 +12,17 @@ export const MINING_RANGE = 25
 export type ResourceStock = Record<ResourceType, number>
 
 export const emptyStock = (): ResourceStock => ({ wood: 0, stone: 0, ore: 0, gold: 0 })
+
+// Хватает ли ресурсов у группы
+export const canAfford = (stock: ResourceStock | undefined, cost: ResourceCost): boolean =>
+  !!stock && (Object.keys(cost) as ResourceType[]).every((resource) => stock[resource] >= (cost[resource] ?? 0))
+
+// Списать цену из запаса
+export const spend = (stock: ResourceStock, cost: ResourceCost): void => {
+  for (const resource of Object.keys(cost) as ResourceType[]) {
+    stock[resource] -= cost[resource] ?? 0
+  }
+}
 
 // Ресурс, который добывают из объекта; undefined - это не месторождение
 export const resourceOf = (object: GameObject | null | undefined): ResourceType | undefined =>
