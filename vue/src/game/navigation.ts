@@ -79,28 +79,30 @@ const labelComponents = (grid: NavigationGrid) => {
   const queue = new Int32Array(COLS * ROWS)
   let next = 0
   for (let start = 0; start < component.length; start++) {
-    if (blocked[start] || hidden[start] || component[start] !== -1) continue
-    let head = 0
-    let tail = 0
-    queue[tail++] = start
-    component[start] = next
-    while (head < tail) {
-      const cell = queue[head++]
-      const col = cell % COLS
-      const row = (cell - col) / COLS
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const nextCol = col + dx
-          const nextRow = row + dy
-          if (nextCol < 0 || nextCol >= COLS || nextRow < 0 || nextRow >= ROWS) continue
-          const nextCell = nextRow * COLS + nextCol
-          if (blocked[nextCell] || hidden[nextCell] || component[nextCell] !== -1) continue
-          component[nextCell] = next
-          queue[tail++] = nextCell
+    if (!blocked[start] && !hidden[start] && component[start] === -1) {
+      let head = 0
+      let tail = 0
+      queue[tail++] = start
+      component[start] = next
+      while (head < tail) {
+        const cell = queue[head++]
+        const col = cell % COLS
+        const row = (cell - col) / COLS
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nextCol = col + dx
+            const nextRow = row + dy
+            const nextCell = nextRow * COLS + nextCol
+            if (nextCol >= 0 && nextCol < COLS && nextRow >= 0 && nextRow < ROWS &&
+              !blocked[nextCell] && !hidden[nextCell] && component[nextCell] === -1) {
+              component[nextCell] = next
+              queue[tail++] = nextCell
+            }
+          }
         }
       }
+      next++
     }
-    next++
   }
 }
 
@@ -115,23 +117,23 @@ const buildGrid = (
   for (const object of objects) {
     // Проходимые объекты (мосты) не закрашиваем: по настилу ходят,
     // воду под ним делает проходимой bridgesOf в проверке местности ниже
-    if (OBJECT_TYPES[object.type]?.passable) {
-      continue
+    if (!OBJECT_TYPES[object.type]?.passable) {
+      paintArea(grid.blocked, grid.near, staticFootprint(object), margin)
+      paintHidden(grid.hidden, grid.near, object, margin)
     }
-    paintArea(grid.blocked, grid.near, staticFootprint(object), margin)
-    paintHidden(grid.hidden, grid.near, object, margin)
   }
   const bridges = bridgesOf(objects)
   for (let cell = 0; cell < size; cell++) {
-    if (grid.blocked[cell]) continue
-    const point = cellToPoint(cell)
-    if (!isInsideMap(squareFootprint(point, margin)) ||
-      !isFootprintTerrainPassable(squareFootprint(point, margin), map, terrain, bridges)) {
-      grid.blocked[cell] = 1
-      grid.near[cell] = 1
-    } else if (!grid.near[cell] && map.hasSolid &&
-      !isFootprintTerrainPassable(squareFootprint(point, margin + EDGE_PAD), map, terrain, bridges)) {
-      grid.near[cell] = 1
+    if (!grid.blocked[cell]) {
+      const point = cellToPoint(cell)
+      if (!isInsideMap(squareFootprint(point, margin)) ||
+        !isFootprintTerrainPassable(squareFootprint(point, margin), map, terrain, bridges)) {
+        grid.blocked[cell] = 1
+        grid.near[cell] = 1
+      } else if (!grid.near[cell] && map.hasSolid &&
+        !isFootprintTerrainPassable(squareFootprint(point, margin + EDGE_PAD), map, terrain, bridges)) {
+        grid.near[cell] = 1
+      }
     }
   }
   labelComponents(grid)
@@ -190,21 +192,22 @@ export const nearestReachableCell = (grid: NavigationGrid, goalCell: number, com
       for (let dx = -1; dx <= 1; dx++) {
         const nextCol = col + dx
         const nextRow = row + dy
-        if (nextCol < 0 || nextCol >= COLS || nextRow < 0 || nextRow >= ROWS) continue
         const nextCell = nextRow * COLS + nextCol
-        if (distances[nextCell] !== -1) continue
-        distances[nextCell] = distances[cell] + 1
-        queue[tail++] = nextCell
+        if (nextCol >= 0 && nextCol < COLS && nextRow >= 0 && nextRow < ROWS && distances[nextCell] === -1) {
+          distances[nextCell] = distances[cell] + 1
+          queue[tail++] = nextCell
+        }
       }
     }
   }
   let best = -1
   let bestDistance = Infinity
   for (let cell = 0; cell < distances.length; cell++) {
-    if (distances[cell] === -1 || distances[cell] >= bestDistance) continue
-    if (grid.blocked[cell] || !components.has(grid.component[cell])) continue
-    best = cell
-    bestDistance = distances[cell]
+    if (distances[cell] !== -1 && distances[cell] < bestDistance &&
+      !grid.blocked[cell] && components.has(grid.component[cell])) {
+      best = cell
+      bestDistance = distances[cell]
+    }
   }
   return best
 }
@@ -220,9 +223,10 @@ export const componentAt = (grid: NavigationGrid, point: Point): number => {
     for (let dx = -1; dx <= 1; dx++) {
       const nextCol = col + dx
       const nextRow = row + dy
-      if (nextCol < 0 || nextCol >= COLS || nextRow < 0 || nextRow >= ROWS) continue
-      const component = grid.component[nextRow * COLS + nextCol]
-      if (component >= 0) return component
+      if (nextCol >= 0 && nextCol < COLS && nextRow >= 0 && nextRow < ROWS) {
+        const component = grid.component[nextRow * COLS + nextCol]
+        if (component >= 0) return component
+      }
     }
   }
   return -1

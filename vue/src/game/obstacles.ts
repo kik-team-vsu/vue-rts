@@ -37,14 +37,15 @@ const tallShapes = (objects: readonly StaticObject[]): TallShape[] => {
     for (const object of objects) {
       const type = OBJECT_TYPES[object.type]
       // без wallHeight у объекта нет зоны перекрытия; неизвестный тип пропускаем
-      if (!type?.wallHeight) continue
-      shapes.push({
-        x: object.position.x,
-        y: object.position.y,
-        halfWidth: type.width / 2,
-        halfHeight: type.height / 2,
-        hidden: (type.wallHeight + (type.roofHeight ?? 0)) / ISO_SCALE,
-      })
+      if (type?.wallHeight) {
+        shapes.push({
+          x: object.position.x,
+          y: object.position.y,
+          halfWidth: type.width / 2,
+          halfHeight: type.height / 2,
+          hidden: (type.wallHeight + (type.roofHeight ?? 0)) / ISO_SCALE,
+        })
+      }
     }
     tallCache.set(objects, shapes)
   }

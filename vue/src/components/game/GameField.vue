@@ -157,19 +157,21 @@ const worldStyle = computed(() => ({
 const attacks = computed(() => {
   const result = []
   for (const unit of units.value) {
-    if (!unit.isAttacking || unit.targetId == null) continue
-    const target = store.getters['world/getById'](unit.targetId)
-    if (!target) continue
-    const from = worldToScreen(unit.position)
-    const to = worldToScreen(target.position)
-    result.push({
-      id: unit.id,
-      lineStyle: lineStyle(from, to),
-      markStyle: {
-        left: to.x + 'px',
-        top: to.y + 'px',
-      },
-    })
+    if (unit.isAttacking && unit.targetId != null) {
+      const target = store.getters['world/getById'](unit.targetId)
+      if (target) {
+        const from = worldToScreen(unit.position)
+        const to = worldToScreen(target.position)
+        result.push({
+          id: unit.id,
+          lineStyle: lineStyle(from, to),
+          markStyle: {
+            left: to.x + 'px',
+            top: to.y + 'px',
+          },
+        })
+      }
+    }
   }
   return result
 })

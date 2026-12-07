@@ -65,12 +65,10 @@ const paintZone = (cells: Uint8Array, zone: TerrainZone, code: number) => {
 
 export const buildTerrainMap = (zones: readonly TerrainZone[]): TerrainMap => {
   const cells = new Uint8Array(TERRAIN_COLS * TERRAIN_ROWS)
-  for (const zone of zones) {
-    if (zone.type === 'mountain') continue
+  for (const zone of zones.filter((zone) => zone.type !== 'mountain')) {
     paintZone(cells, zone, zone.type === 'lake' ? CELL_LAKE : zone.rows > zone.cols ? CELL_RIVER_V : CELL_RIVER_H)
   }
-  for (const zone of zones) {
-    if (zone.type !== 'mountain') continue
+  for (const zone of zones.filter((zone) => zone.type === 'mountain')) {
     paintZone(cells, zone, CELL_MOUNTAIN)
   }
   const water: number[] = []
@@ -84,9 +82,10 @@ export const buildTerrainMap = (zones: readonly TerrainZone[]): TerrainMap => {
       for (let dx = -1; dx <= 1; dx++) {
         const nextCol = col + dx
         const nextRow = row + dy
-        if (nextCol < 0 || nextCol >= TERRAIN_COLS || nextRow < 0 || nextRow >= TERRAIN_ROWS) continue
-        const j = nextRow * TERRAIN_COLS + nextCol
-        if (cells[j] === CELL_LAND) cells[j] = CELL_SAND
+        if (nextCol >= 0 && nextCol < TERRAIN_COLS && nextRow >= 0 && nextRow < TERRAIN_ROWS) {
+          const j = nextRow * TERRAIN_COLS + nextCol
+          if (cells[j] === CELL_LAND) cells[j] = CELL_SAND
+        }
       }
     }
   }
@@ -123,19 +122,20 @@ export const terrainRects = (map: TerrainMap): TerrainRect[] => {
     const extended = new Set<string>()
     for (let col = 0; col <= TERRAIN_COLS; col++) {
       const next = col < TERRAIN_COLS ? map.cells[row * TERRAIN_COLS + col] : -1
-      if (next === code) continue
-      if (start >= 0 && code >= 0) {
-        const key = `${code}:${start}:${col - start}`
-        extended.add(key)
-        const rect = open.get(key)
-        if (rect) {
-          rect.rows++
-        } else {
-          open.set(key, { code, col: start, row, cols: col - start, rows: 1 })
+      if (next !== code) {
+        if (start >= 0 && code >= 0) {
+          const key = `${code}:${start}:${col - start}`
+          extended.add(key)
+          const rect = open.get(key)
+          if (rect) {
+            rect.rows++
+          } else {
+            open.set(key, { code, col: start, row, cols: col - start, rows: 1 })
+          }
         }
+        start = col
+        code = next
       }
-      start = col
-      code = next
     }
     for (const [key, rect] of open) {
       if (!extended.has(key)) {

@@ -37,8 +37,7 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
   if (!Number.isFinite(secondsPassed) || secondsPassed <= 0) return
   const seconds = Math.min(secondsPassed, MAX_FRAME_SECONDS)
   // Обновляем по ID: занятое первым юнитом место сразу учитывается у следующих
-  for (const unit of [...world.units].sort((a, b) => a.id - b.id)) {
-    if (!unit.target) continue
+  for (const unit of [...world.units].filter((unit) => unit.target).sort((a, b) => a.id - b.id)) {
     let budget = UNIT_TYPES[unit.type].speedPxPerSecond * seconds
     const options = navigationOptions(world, unit)
     if (!unit.path?.length) unit.path = [unit.target]
