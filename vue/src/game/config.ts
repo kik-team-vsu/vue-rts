@@ -52,10 +52,10 @@ export const UNIT_TYPES: Record<string, UnitType> = {
 }
 
 // стартовый запас ресурсов каждой группы
-export const START_RESOURCES: Record<ResourceType, number> = { wood: 10, stone: 10, ore: 10, gold: 10 }
+export const START_RESOURCES: Record<ResourceType, number> = { wood: 30, stone: 20, ore: 15, gold: 0 }
 
-// цвета групп (группа N получает цвет GROUP_PALETTE[N - 1])
-export const GROUP_PALETTE = ['#2563eb', '#dc2626', '#9333ea', '#ea580c', '#0891b2', '#db2777']
+// цвета групп
+export const GROUP_PALETTE = ['#2563eb', '#dc2626', '#9333ea']
 
 // цвет группы; у нейтральных (группа 0) цвета нет, берём чёрный
 export const groupColor = (group: number) => {

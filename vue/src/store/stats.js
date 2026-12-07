@@ -1,17 +1,15 @@
 import { UNIT_TYPES } from '@/game/config'
-import { emptyStock } from '@/game/mining'
 
-// Статистика партии по группам: сколько добыто ресурсов, сколько уничтожено юнитов и зданий.
-// Данные пишут события игры (добыча, атака, removeDead), здесь только счётчики.
+// Статистика партии по группам: сколько ресурсов у группы (стартовые + добытые - потраченные),
+// сколько уничтожено юнитов и зданий. Ресурсы берём из стора world, уничтожение пишут события игры (атака, removeDead).
 
 const MUTATIONS = {
   RESET: 'RESET',
-  ADD_COLLECTED: 'ADD_COLLECTED',
   NOTE_HIT: 'NOTE_HIT',
   ADD_KILL: 'ADD_KILL',
 }
 
-const emptyRow = () => ({ collected: emptyStock(), killedUnits: 0, killedBuildings: 0 })
+const emptyRow = () => ({ killedUnits: 0, killedBuildings: 0 })
 
 // Строка группы; если группы ещё нет, создаём
 const rowOf = (state, group) => {
@@ -31,21 +29,17 @@ export default {
   },
   getters: {
     getGroups: (state) => state.groups,
-    // Группы по порядку номеров, для таблицы
-    getRows: (state) => Object.keys(state.groups)
+    // Группы по порядку номеров, для таблицы; ресурсы группы - её текущий запас
+    getRows: (state, getters, rootState) => Object.keys(state.groups)
       .map(Number)
       .sort((a, b) => a - b)
-      .map((group) => ({ group, ...state.groups[group] })),
+      .map((group) => ({ group, ...state.groups[group], resources: rootState.world.resources[group] })),
   },
   mutations: {
     [MUTATIONS.RESET]: (state, groups) => {
       state.groups = {}
       state.lastHit = {}
       groups.forEach((group) => rowOf(state, group))
-    },
-    [MUTATIONS.ADD_COLLECTED]: (state, { group, type, amount }) => {
-      const row = rowOf(state, group)
-      if (type in row.collected) row.collected[type] += amount
     },
     [MUTATIONS.NOTE_HIT]: (state, { targetId, group }) => {
       state.lastHit[targetId] = group

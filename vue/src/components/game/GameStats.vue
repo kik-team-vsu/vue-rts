@@ -21,7 +21,7 @@
             v-for="(name, resource) in RESOURCE_NAMES"
             :key="resource"
             class="game-stats__cell">
-          {{ row.collected[resource] }}
+          {{ row.resources[resource] }}
         </td>
         <td class="game-stats__cell">{{ row.killedUnits }}</td>
         <td class="game-stats__cell">{{ row.killedBuildings }}</td>

@@ -19,14 +19,6 @@
         {{ group }}
       </button>
     </div>
-    <!-- Ресурсы выбранной группы-->
-    <div class="command-panel__stock">
-      Ресурсы группы {{ selectedGroup }}:
-      <span
-          v-for="part in stockParts"
-          :key="part.resource"
-          class="command-panel__part">{{ part.text }}</span>
-    </div>
     <div class="command-panel__buildings">
       <button
           v-for="building in buildings"
@@ -115,8 +107,6 @@ const resourcePart = (resource: ResourceType, amount: number | undefined, stock?
 // Запас ресурсов выбранной группы
 const stock = computed<Record<ResourceType, number>>(() =>
     store.getters['world/getResources'](selectedGroup.value) ?? emptyStock())
-const stockParts = computed(() =>
-    (Object.keys(RESOURCE_SHORT) as ResourceType[]).map((resource) => resourcePart(resource, stock.value[resource])))
 
 const costParts = (cost: ResourceCost, groupStock?: Record<ResourceType, number>) =>
     (Object.keys(cost) as ResourceType[]).map((resource) => resourcePart(resource, cost[resource], groupStock))
@@ -256,7 +246,6 @@ const run = (command: Command) => {
     }
   }
 
-  &__stock,
   &__cost {
     position: relative;
     display: block;
