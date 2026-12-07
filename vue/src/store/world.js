@@ -1,9 +1,9 @@
-import START_UNITS, {OBJECT_TYPES, START_OBJECTS, UNIT_TYPES} from '@/game/config'
+import START_UNITS, {OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
 import {SCENARIOS} from '@/game/scenarios'
 import {advanceUnits, orderUnit} from '@/game/movement'
 import {getBuildingError, getBuildingType} from '@/game/building'
 import {bridgesOf, buildTerrainMap, isFootprintTerrainPassable} from '@/game/terrain'
-import {emptyStock, mine} from '@/game/mining'
+import {canAfford, mine, spend} from '@/game/mining'
 import {findNearestFreePosition, isAreaFree, staticFootprint, unitFootprint} from '@/game/spatial'
 
 // Хранилище всех элементов карты: статичные объекты (здания, деревья), юниты и зоны местности.
@@ -22,6 +22,7 @@ const MUTATIONS = {
     WAIT_UNIT: 'WAIT_UNIT',
     MINE_RESOURCE: 'MINE_RESOURCE',
     STORE_CARGO: 'STORE_CARGO',
+    SPEND_RESOURCES: 'SPEND_RESOURCES',
     START_PRODUCTION: 'START_PRODUCTION',
     TICK_PRODUCTION: 'TICK_PRODUCTION',
     REMOVE_PRODUCTION: 'REMOVE_PRODUCTION',
@@ -136,11 +137,10 @@ export default {
             state.terrainMap = buildTerrainMap(scenario.terrain)
             state.production = []
             state.constructions = []
-            // У каждой группы сценария запас ресурсов начинается с нуля
             state.resources = {}
             for (const item of [...state.objects, ...state.units]) {
                 if (item.group > 0 && !(item.group in state.resources)) {
-                    state.resources[item.group] = emptyStock()
+                    state.resources[item.group] = {...START_RESOURCES}
                 }
             }
         },
@@ -235,6 +235,13 @@ export default {
             unit.cargo = 0
             unit.cargoType = null
         },
+        // Группа платит за создание юнита или постройку здания
+        [MUTATIONS.SPEND_RESOURCES]: (state, {group, cost}) => {
+            const stock = state.resources[group]
+            if (stock && canAfford(stock, cost)) {
+                spend(stock, cost)
+            }
+        },
         // Здание начинает создавать юнита; одно задание на здание
         [MUTATIONS.START_PRODUCTION]: (state, job) => {
             if (state.production.some((item) => item.buildingId === job.buildingId)) return
@@ -298,12 +305,17 @@ export default {
             if (getters.countUnitsOfType(building.group, unitType) >= UNIT_TYPES[unitType].maxPerGroup) {
                 return false
             }
+            const cost = UNIT_TYPES[unitType].cost
+            if (!canAfford(state.resources[building.group], cost)) {
+                return false
+            }
             commit(MUTATIONS.START_PRODUCTION, {
                 buildingId: building.id,
                 unitType,
                 elapsed: 0,
                 duration: UNIT_TYPES[unitType].buildSeconds,
             })
+            commit(MUTATIONS.SPEND_RESOURCES, {group: building.group, cost})
             return true
         },
         // Производство (каждый кадр из engine/tick): время заданий идёт вперёд,

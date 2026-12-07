@@ -1,6 +1,7 @@
 import { PLAYER_GROUP } from '@/game/config'
 import { screenToWorld } from '@/game/coords'
 import { getBuildingPlacement, getBuildingType } from '@/game/building'
+import { canAfford } from '@/game/mining'
 
 export default {
   namespaced: true,
@@ -28,6 +29,10 @@ export default {
       if (placement && getters.getType &&
           rootGetters['world/countObjectsOfType'](state.group, state.typeId) >= getters.getType.maxPerGroup) {
         return { ...placement, valid: false, reason: 'Лимит зданий достигнут' }
+      }
+      // Ресурсов выбранной группы не хватает на здание
+      if (placement && getters.getType && !canAfford(rootState.world.resources[state.group], getters.getType.cost)) {
+        return { ...placement, valid: false, reason: 'Не хватает ресурсов' }
       }
       return placement
     },
@@ -79,6 +84,7 @@ export default {
         },
       }, { root: true })
       if (added) {
+        commit('world/SPEND_RESOURCES', { group: state.group, cost: type.cost }, { root: true })
         // Здание стоит на карте, но строится ещё buildSeconds секунд (world/updateConstruction)
         dispatch('world/startConstruction', objectId, { root: true })
         if (state.typeId === typeId) commit('SET_TYPE', null)
