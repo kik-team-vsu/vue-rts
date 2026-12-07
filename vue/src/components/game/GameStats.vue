@@ -3,18 +3,28 @@
   <table class="game-stats">
     <thead>
       <tr>
-        <th>Группа</th>
-        <th v-for="(name, resource) in RESOURCE_NAMES" :key="resource">{{ name }}</th>
-        <th>Убито юнитов</th>
-        <th>Разрушено зданий</th>
+        <th class="game-stats__cell game-stats__cell--header">Группа</th>
+        <th
+            v-for="(name, resource) in RESOURCE_NAMES"
+            :key="resource"
+            class="game-stats__cell game-stats__cell--header">
+          {{ name }}
+        </th>
+        <th class="game-stats__cell game-stats__cell--header">Убито юнитов</th>
+        <th class="game-stats__cell game-stats__cell--header">Разрушено зданий</th>
       </tr>
     </thead>
     <tbody>
       <tr v-for="row in rows" :key="row.group">
-        <td :style="{ color: groupColor(row.group) }">Группа {{ row.group }}</td>
-        <td v-for="(name, resource) in RESOURCE_NAMES" :key="resource">{{ row.collected[resource] }}</td>
-        <td>{{ row.killedUnits }}</td>
-        <td>{{ row.killedBuildings }}</td>
+        <td class="game-stats__cell" :style="{ color: groupColor(row.group) }">Группа {{ row.group }}</td>
+        <td
+            v-for="(name, resource) in RESOURCE_NAMES"
+            :key="resource"
+            class="game-stats__cell">
+          {{ row.collected[resource] }}
+        </td>
+        <td class="game-stats__cell">{{ row.killedUnits }}</td>
+        <td class="game-stats__cell">{{ row.killedBuildings }}</td>
       </tr>
     </tbody>
   </table>
@@ -37,17 +47,16 @@ const RESOURCE_NAMES = {
 </script>
 
 <style scoped lang="scss">
-.game-stats {
-  border-collapse: collapse;
-  font-size: 14px;
+  .game-stats {
+    border-collapse: collapse;
+    font-size: 14px;
 
-  th,
-  td {
+  &__cell {
     padding: 4px 10px;
     text-align: center;
   }
 
-  th {
+  &__cell--header {
     font-weight: normal;
     opacity: 0.7;
   }
