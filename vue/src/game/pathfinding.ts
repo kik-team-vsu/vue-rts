@@ -34,7 +34,9 @@ class PathQueue {
     this.items.push(item)
     while (index > 0) {
       const parent = Math.floor((index - 1) / 2)
-      if (this.items[parent].priority <= item.priority) break
+      if (this.items[parent].priority <= item.priority) {
+        break
+      }
       this.items[index] = this.items[parent]
       index = parent
     }
@@ -48,8 +50,12 @@ class PathQueue {
       let index = 0
       while (index * 2 + 1 < this.items.length) {
         let child = index * 2 + 1
-        if (child + 1 < this.items.length && this.items[child + 1].priority < this.items[child].priority) child++
-        if (last.priority <= this.items[child].priority) break
+        if (child + 1 < this.items.length && this.items[child + 1].priority < this.items[child].priority) {
+          child++
+        }
+        if (last.priority <= this.items[child].priority) {
+          break
+        }
         this.items[index] = this.items[child]
         index = child
       }
@@ -66,19 +72,25 @@ class PathQueue {
 // Видимость не строго монотонна, поэтому найденная точка может быть не самой дальней -
 // путь от этого лишь чуть менее сглажен, каждый оставленный участок проверен
 const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => boolean): Point[] => {
-  if (!points.length) return points
+  if (!points.length) {
+    return points
+  }
   const result: Point[] = []
   const last = points.length - 1
   let anchor = from
   let index = 0
   while (index < last) {
-    if (free(anchor, points[last])) break
+    if (free(anchor, points[last])) {
+      break
+    }
     // free(anchor, points[index]) уже известно: точка попала в путь проверенным участком
     let lo = index // свободно
     let hi = last // занято: проверили строкой выше
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1
-      if (free(anchor, points[mid])) lo = mid
+      if (free(anchor, points[mid])) {
+        lo = mid
+      }
       else hi = mid
     }
     result.push(points[lo])
@@ -113,7 +125,9 @@ export const findPath = (
     terrain: options.terrain, terrainMap: options.terrainMap,
   })
   const free = (a: Point, b: Point) => staticFree(a, b) && dynamicFree(a, b)
-  if (!free(from, from)) return []
+  if (!free(from, from)) {
+    return []
+  }
 
   // Старт между узлами соединяем с сеткой только свободными отрезками
   const seeds: number[] = []
@@ -122,9 +136,14 @@ export const findPath = (
   const startRow = Math.floor(startCell / COLS)
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
-      if (startCol + dx < 0 || startCol + dx >= COLS || startRow + dy < 0 || startRow + dy >= ROWS) continue
-      const cell = (startRow + dy) * COLS + startCol + dx
-      if (!blocked[cell] && free(from, cellToPoint(cell))) seeds.push(cell)
+      const col = startCol + dx
+      const row = startRow + dy
+      if (col >= 0 && col < COLS && row >= 0 && row < ROWS) {
+        const cell = row * COLS + col
+        if (!blocked[cell] && free(from, cellToPoint(cell))) {
+          seeds.push(cell)
+        }
+      }
     }
   }
   // Старт в зоне перекрытия выходит наружу, компоненты для него не определены
@@ -139,12 +158,18 @@ export const findPath = (
   // Цель в другой компоненте недостижима: не обходим всю карту, а сразу решаем,
   // отказать в приказе или остановиться у ближайшей достижимой клетки к цели
   if (knownStart && (!goal || !startComponents.has(componentAt(grid, goal)))) {
-    if (options.allowPartial === false) return []
+    if (options.allowPartial === false) {
+      return []
+    }
     const cell = nearestReachableCell(grid, pointToCell(goal ?? to), startComponents)
     goal = cell === -1 ? null : cellToPoint(cell)
   }
-  if (!goal || distance(from, goal) < COLLISION_EPSILON) return []
-  if (free(from, goal)) return [goal]
+  if (!goal || distance(from, goal) < COLLISION_EPSILON) {
+    return []
+  }
+  if (free(from, goal)) {
+    return [goal]
+  }
 
   const goalX = goal.x
   const goalY = goal.y
@@ -167,70 +192,83 @@ export const findPath = (
   while (open.length) {
     const entry = open.pop()
     const cell = entry.cell
-    // Более короткий путь мог добавить новую запись того же узла
-    if (closed[cell] || entry.cost !== cost[cell]) continue
-    closed[cell] = 1
-    const col = cell % COLS
-    const row = (cell - col) / COLS
-    const px = cellX(col)
-    const py = cellY(row)
-    const remaining = Math.sqrt((goalX - px) ** 2 + (goalY - py) ** 2)
-    if (remaining < bestDistance) {
-      best = cell
-      bestDistance = remaining
-    }
-    if (remaining <= STEP * Math.SQRT2) {
-      cellPt.x = px
-      cellPt.y = py
-      if (free(cellPt, goal)) {
+    // Более короткий путь мог добавить новую запись того же узла: обрабатываем только свежую
+    if (!closed[cell] && entry.cost === cost[cell]) {
+      closed[cell] = 1
+      const col = cell % COLS
+      const row = (cell - col) / COLS
+      const px = cellX(col)
+      const py = cellY(row)
+      const remaining = Math.sqrt((goalX - px) ** 2 + (goalY - py) ** 2)
+      if (remaining < bestDistance) {
         best = cell
-        reached = true
-        break
+        bestDistance = remaining
       }
-    }
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        if ((!dx && !dy) || col + dx < 0 || col + dx >= COLS || row + dy < 0 || row + dy >= ROWS) continue
-        const next = cell + dy * COLS + dx
-        // В зону перекрытия можно только выйти из неё, но не войти снаружи
-        if (closed[next] || blocked[next] || (hidden[next] && !hidden[cell])) continue
-        const nextCost = cost[cell] + (dx && dy ? STEP * Math.SQRT2 : STEP)
-        if (nextCost >= cost[next]) continue
-        // Вдали от препятствий ребро свободно по построению маски. У препятствий
-        // динамику (юниты) проверяем по месту, статику берём из кэша сетки.
-        // Направление канонизируем к четырём (E, SE, S, SW): обратное ребро - та же пара клеток
-        if (near[cell] || near[next]) {
-          cellPt.x = px
-          cellPt.y = py
-          nextPt.x = px + dx * STEP
-          nextPt.y = py + dy * STEP
-          if (!dynamicFree(cellPt, nextPt)) continue
-          const forward = dy === 1 || (dy === 0 && dx === 1)
-          const base = forward ? cell : next
-          const cdx = forward ? dx : -dx
-          const field = forward && dy === 0 ? 0 : cdx === 1 ? 1 : cdx === 0 ? 2 : 3
-          const shift = field * 2
-          let verdict = (edge[base] >> shift) & 3
-          if (!verdict) {
-            verdict = staticFree(cellPt, nextPt) ? 1 : 2
-            edge[base] = (edge[base] & ~(3 << shift)) | (verdict << shift)
-          }
-          if (verdict === 2) continue
+      if (remaining <= STEP * Math.SQRT2) {
+        cellPt.x = px
+        cellPt.y = py
+        if (free(cellPt, goal)) {
+          best = cell
+          reached = true
+          break
         }
-        cost[next] = nextCost
-        parent[next] = cell
-        const nx = px + dx * STEP
-        const ny = py + dy * STEP
-        open.push({ cell: next, cost: nextCost, priority: nextCost + Math.sqrt((goalX - nx) ** 2 + (goalY - ny) ** 2) })
+      }
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nextCol = col + dx
+          const nextRow = row + dy
+          const next = cell + dy * COLS + dx
+          const nextCost = cost[cell] + (dx && dy ? STEP * Math.SQRT2 : STEP)
+          // В зону перекрытия можно только выйти из неё, но не войти снаружи
+          const visitable = (dx || dy) && nextCol >= 0 && nextCol < COLS && nextRow >= 0 && nextRow < ROWS &&
+            !closed[next] && !blocked[next] && !(hidden[next] && !hidden[cell]) && nextCost < cost[next]
+          if (visitable) {
+            // Вдали от препятствий ребро свободно по построению маски. У препятствий
+            // динамику (юниты) проверяем по месту, статику берём из кэша сетки.
+            // Направление канонизируем к четырём (E, SE, S, SW): обратное ребро - та же пара клеток
+            let edgeFree = true
+            if (near[cell] || near[next]) {
+              cellPt.x = px
+              cellPt.y = py
+              nextPt.x = px + dx * STEP
+              nextPt.y = py + dy * STEP
+              edgeFree = dynamicFree(cellPt, nextPt)
+              if (edgeFree) {
+                const forward = dy === 1 || (dy === 0 && dx === 1)
+                const base = forward ? cell : next
+                const cdx = forward ? dx : -dx
+                const field = forward && dy === 0 ? 0 : cdx === 1 ? 1 : cdx === 0 ? 2 : 3
+                const shift = field * 2
+                let verdict = (edge[base] >> shift) & 3
+                if (!verdict) {
+                  verdict = staticFree(cellPt, nextPt) ? 1 : 2
+                  edge[base] = (edge[base] & ~(3 << shift)) | (verdict << shift)
+                }
+                edgeFree = verdict !== 2
+              }
+            }
+            if (edgeFree) {
+              cost[next] = nextCost
+              parent[next] = cell
+              const nx = px + dx * STEP
+              const ny = py + dy * STEP
+              open.push({ cell: next, cost: nextCost, priority: nextCost + Math.sqrt((goalX - nx) ** 2 + (goalY - ny) ** 2) })
+            }
+          }
+        }
       }
     }
   }
 
   // Для недостижимой цели возвращаем частичный путь, только если он разрешён
-  if (best === -1 || (!reached && options.allowPartial === false)) return []
+  if (best === -1 || (!reached && options.allowPartial === false)) {
+    return []
+  }
   const points: Point[] = []
   for (let cell = best; cell !== -1; cell = parent[cell]) points.push(cellToPoint(cell))
   points.reverse()
-  if (reached) points.push(goal)
+  if (reached) {
+    points.push(goal)
+  }
   return smoothPath(from, points, free).filter((point) => distance(from, point) > COLLISION_EPSILON)
 }

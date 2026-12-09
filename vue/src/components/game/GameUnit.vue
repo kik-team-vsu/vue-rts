@@ -2,7 +2,7 @@
 <template>
   <div
       class="game-unit"
-      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking }]"
+      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining }]"
       :style="style"
       @mousedown.left.stop="(event) => pushEmit(event)">
     <!-- плавающие суда стоят прямо в воде: у них нет тени на воде -->
@@ -14,10 +14,17 @@
       <div class="game-unit__leg game-unit__leg--right" />
       <div class="game-unit__body" :style="{ backgroundColor: type.color }" />
       <div class="game-unit__arm game-unit__arm--left" />
-      <!-- в правой руке топор: этой рукой юнит бьёт -->
+      <!-- в правой руке инструмент из типа юнита: этой рукой юнит бьёт. Без weapon рука пустая -->
       <div class="game-unit__arm game-unit__arm--right">
-        <div class="game-unit__axe" />
+        <div v-if="weapon === 'hammer'" class="game-unit__hammer">
+          <div class="game-unit__hammer-head" />
+        </div>
+        <div v-else-if="weapon === 'axe'" class="game-unit__axe">
+          <div class="game-unit__axe-blade" />
+        </div>
       </div>
+      <!-- груз рабочего: узелок цвета ресурса в левой руке, пока рабочий его несёт -->
+      <div v-if="cargoColor" class="game-unit__cargo" :style="{ backgroundColor: cargoColor }" />
       <div class="game-unit__head" :style="{ backgroundColor: type.color }" />
     </template>
 
@@ -96,7 +103,7 @@ import { depthZIndex, worldToScreen } from '@/game/coords'
 import { overlaps, unitFootprint } from '@/game/spatial'
 import { bridgesOf } from '@/game/terrain'
 import { BOAT_DIMS, WARSHIP_DIMS, vesselGeometry } from '@/game/vessel'
-import type { Unit, UnitType } from '@/game/types'
+import type { ResourceType, Unit, UnitType } from '@/game/types'
 
 // Юнит: у пеших - человечек, у водных - лодка или корабль; точка position - центр на воде.
 // Компонент только рисует: данные юнита приходят из стора world через GameField и не меняются здесь
@@ -125,6 +132,18 @@ const walking = computed(() => !!props.unit.target && !!props.unit.path?.length 
 // Атака: юнит в режиме атаки и дошёл до цели (приказ движения снят), стоит и бьёт
 const attacking = computed(() => !!props.unit.isAttacking && !props.unit.target)
 
+// Добыча: рабочий стоит у месторождения и машет молотком
+const mining = computed(() => !!props.unit.isMining)
+
+// цвет груза - цвет ресурса, который несёт рабочий; без груза узелка нет
+const CARGO_COLORS: Record<ResourceType, string> = {
+  wood: '#a16207',
+  stone: '#e5e7eb',
+  ore: '#7dd3fc',
+  gold: '#fde047',
+}
+const cargoColor = computed(() => (props.unit.cargoType ? CARGO_COLORS[props.unit.cargoType] : ''))
+
 // Темп удара из attackSpeed: период одного замаха в секундах
 const strikePeriod = computed(() => (props.type.attackSpeed > 0 ? 1 / props.type.attackSpeed : 1))
 
@@ -133,6 +152,9 @@ const shape = computed(() => props.type.shape ?? 'human')
 
 // модификатор формы на корне: анимации судов вешаются на класс game-unit--boat/--warship
 const shapeClass = computed(() => (shape.value === 'human' ? null : `game-unit--${shape.value}`))
+
+// инструмент в руке: молоток у рабочего, топор у воина; без поля рука пустая
+const weapon = computed(() => props.type.weapon)
 
 // Полоска жизней у больших кораблей шире, у пехоты остаётся прежней
 const barWidth = computed(() => Math.round(Math.min(84, Math.max(36, props.type.width * 0.6))))
@@ -212,6 +234,17 @@ $leg-step: 25deg;
     transform: translateY(50%);
   }
 
+  // груз рабочего
+  &__cargo {
+    position: absolute;
+    left: 3px;
+    top: 32%;
+    width: 10px;
+    height: 13px;
+    border: 1px solid $outline-color;
+    border-radius: 3px;
+  }
+
   &__leg {
     bottom: 0;
 
@@ -251,9 +284,9 @@ $leg-step: 25deg;
     }
   }
 
-  // Топор в правой руке: рукоять из-под кулака, лезвие у конца.
-  // Рука вращается вокруг плеча - топор идёт по дуге удара
-  &__axe {
+  // Инструмент в руке, общая часть: рукоять
+  &__axe,
+  &__hammer {
     position: absolute;
     left: 0;
     bottom: -8px;
@@ -261,19 +294,28 @@ $leg-step: 25deg;
     height: 15px;
     border-radius: 2px;
     background: #7c4a1e;
+  }
 
-    // лезвие: стальной полумесяц, режущая кромка наружу от тела -
-    // она ведёт взмах, когда рука бьёт поперёк тела
-    &::after {
-      content: '';
-      position: absolute;
-      left: -7px;
-      bottom: -1px;
-      width: 9px;
-      height: 8px;
-      border-radius: 70% 20% 20% 70%;
-      background: linear-gradient(to right, #e5e7eb, #9ca3af);
-    }
+  // лезвие топора
+  &__axe-blade {
+    position: absolute;
+    left: -7px;
+    bottom: -1px;
+    width: 9px;
+    height: 8px;
+    border-radius: 70% 20% 20% 70%;
+    background: linear-gradient(to right, #e5e7eb, #9ca3af);
+  }
+
+  // боёк молотка
+  &__hammer-head {
+    position: absolute;
+    left: -4px;
+    bottom: -1px;
+    width: 12px;
+    height: 7px;
+    border-radius: 2px;
+    background: linear-gradient(to bottom, #e5e7eb, #9ca3af);
   }
 
   &__body,
@@ -366,8 +408,9 @@ $leg-step: 25deg;
   }
 
   // Удар пешего: замах правой рукой наружу и взмах поперёк тела,
-  // темп - период из attackSpeed юнита
-  &--attacking > &__arm--right {
+  // темп - период из attackSpeed юнита. Добыча - те же замахи молотком
+  &--attacking > &__arm--right,
+  &--mining > &__arm--right {
     animation: strike var(--strike-period, 1s) ease-in-out infinite;
   }
 }

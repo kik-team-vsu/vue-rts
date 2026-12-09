@@ -1,15 +1,36 @@
 // Общая логика для поддержки атаки юнитов друг друга и зданий
 
-import { OBJECT_TYPES, UNIT_TYPES } from './config'
+import { MAP, OBJECT_TYPES, UNIT_TYPES } from './config'
 import type { StaticObject, Unit } from './types'
 
 export const ATTACK_RANGE = 50 // минимальная дальность атаки между центрами юнитов
 export const CLICK_RADIUS = 20 // радиус поиска юнита под правым кликом
+// с какого расстояния юнит без приказов замечает врага и атакует его сам
+export const AUTO_ATTACK_RANGE = 2 * MAP.cell
 
 // Дальность атаки пары юнитов
 export const attackRange = (unit: Unit, target: Unit): number => {
   const contact = (UNIT_TYPES[unit.type].width + UNIT_TYPES[target.type].width) / 2
   return contact <= ATTACK_RANGE ? ATTACK_RANGE : contact + ATTACK_RANGE
+}
+
+// Автоматическая аттака
+export const canAutoAttack = (unit: Unit): boolean => unit.group > 0 && (UNIT_TYPES[unit.type]?.strength ?? 0) > 0
+
+// Ближайший враг юнита в пределах обзора
+export const nearestEnemy = (unit: Unit, units: readonly Unit[]): Unit | null => {
+  let enemy: Unit | null = null
+  let bestDistance = 0
+  for (const other of units) {
+    if (other.group > 0 && other.group !== unit.group) {
+      const distance = Math.hypot(other.position.x - unit.position.x, other.position.y - unit.position.y)
+      if (distance <= AUTO_ATTACK_RANGE && (!enemy || distance < bestDistance)) {
+        enemy = other
+        bestDistance = distance
+      }
+    }
+  }
+  return enemy
 }
 
 // Здание можно атаковать: это статический объект с hp (у деревьев и мостов hp нет)

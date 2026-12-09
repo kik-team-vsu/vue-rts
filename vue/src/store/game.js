@@ -1,10 +1,13 @@
 import { SCENARIOS } from '@/game/scenarios'
+import { DEFAULT_GOAL, DEFAULT_MODE, GAME_MODES, RESOURCE_NAMES, getAliveGroupsByMode, getEconomyWinner } from '@/game/modes'
 
-// Партия: выбранный сценарий, меню, пауза, время сценария и конец игры.
+// Партия: сценарий, режим игры, меню, пауза, время сценария и конец игры.
 // Сами элементы карты лежат в сторе world, выбор игрока - в сторе selection.
 
 const MUTATIONS = {
   SET_PAUSED: 'SET_PAUSED',
+  SET_MODE: 'SET_MODE',
+  SET_GOAL: 'SET_GOAL',
   START_SCENARIO: 'START_SCENARIO',
   OPEN_MENU: 'OPEN_MENU',
   ADVANCE_SCENARIO: 'ADVANCE_SCENARIO',
@@ -20,6 +23,10 @@ export default {
       // События сценария по времени, которые ещё не наступили
       pendingEvents: [],
       scenarioId: SCENARIOS[0].id,
+      // Режим игры из game/modes, от него зависит конец игры
+      mode: DEFAULT_MODE,
+      // Цель режима экономики: ресурс и сколько единиц набрать
+      economyGoal: { ...DEFAULT_GOAL },
     }
   },
   getters: {
@@ -28,18 +35,31 @@ export default {
     isRunning: (state, getters) => state.started && !getters.isGameOver,
     getPaused: (state) => state.paused,
     getScenarioId: (state) => state.scenarioId,
-    // Живые группы (юниты или здания, группа 0 не считается) - из стора world;
-    // конец игры, когда осталась одна группа
-    getWinner: (state, getters, rootState, rootGetters) => {
-      const alive = rootGetters['world/getAliveGroups']
+    getMode: (state) => state.mode,
+    getEconomyGoal: (state) => state.economyGoal,
+    // Живые группы по правилу режима, юниты и здания берём из стора world
+    getAliveGroups: (state, getters, rootState, rootGetters) =>
+      getAliveGroupsByMode(state.mode, rootGetters['world/getUnits'], rootGetters['world/getObjects']),
+    // Победитель: в экономике - кто набрал цель, в остальных режимах - единственная оставшаяся группа
+    getWinner: (state, getters, rootState) => {
+      if (state.mode === 'economy') {
+        return getEconomyWinner(state.economyGoal, rootState.world.resources)
+      }
+      const alive = getters.getAliveGroups
       return alive.length === 1 ? alive[0] : null
     },
-    isGameOver: (state, getters, rootState, rootGetters) =>
-      state.started && rootGetters['world/getAliveGroups'].length <= 1,
+    isGameOver: (state, getters) => state.started &&
+      (state.mode === 'economy' ? getters.getWinner !== null : getters.getAliveGroups.length <= 1),
   },
   mutations: {
     [MUTATIONS.SET_PAUSED]: (state, paused) => {
       state.paused = paused
+    },
+    [MUTATIONS.SET_MODE]: (state, mode) => {
+      state.mode = mode
+    },
+    [MUTATIONS.SET_GOAL]: (state, goal) => {
+      state.economyGoal = goal
     },
     [MUTATIONS.START_SCENARIO]: (state, scenario) => {
       state.paused = false
@@ -62,13 +82,29 @@ export default {
     // Пауза: нажали - стоим, ещё раз - продолжаем
     togglePause: ({ state, commit, dispatch }) => {
       commit(MUTATIONS.SET_PAUSED, !state.paused)
-      if (state.paused) dispatch('construction/cancel', null, { root: true })
+      if (state.paused) {
+        dispatch('construction/cancel', null, { root: true })
+      }
+    },
+    // Выбрать режим игры в меню; если такого режима нет, ничего не делаем
+    setMode: ({ commit }, mode) => {
+      if (GAME_MODES.some((m) => m.id === mode)) {
+        commit(MUTATIONS.SET_MODE, mode)
+      }
+    },
+    // Цель экономики из меню: ресурс должен быть известен, количество - целое от 1 до 9999
+    setEconomyGoal: ({ commit }, { resource, amount }) => {
+      const count = Math.floor(Number(amount))
+      if (resource in RESOURCE_NAMES && count >= 1 && count <= 9999) {
+        commit(MUTATIONS.SET_GOAL, { resource, amount: count })
+      }
     },
     // Запустить сценарий по id
     loadScenario: ({ commit, dispatch }, id) => {
       const scenario = SCENARIOS.find((s) => s.id === id)
       if (scenario) {
         dispatch('world/load', scenario, { root: true })
+        dispatch('stats/reset', null, { root: true })
         dispatch('selection/clear', null, { root: true })
         dispatch('events/clear', null, { root: true })
         dispatch('construction/cancel', null, { root: true })

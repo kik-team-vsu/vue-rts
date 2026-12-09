@@ -56,9 +56,13 @@ export default {
         return
       }
       dispatch('game/runScenarioEvents', secondsPassed, { root: true })
+      // юнит без приказов сам атакует врага в пределах обзора
+      dispatch('events/updateAutoAttack', null, { root: true })
       dispatch('events/startPending', null, { root: true })
       // атака до движения: догоняем цель, в радиусе стоим и бьём
       dispatch('events/updateAttacks', secondsPassed, { root: true })
+      // добыча до движения: рабочий идёт к месторождению или складу, в радиусе добывает или сдаёт груз
+      dispatch('events/updateMining', secondsPassed, { root: true })
       dispatch('world/moveUnits', secondsPassed, { root: true })
           dispatch('events/finishArrived', null, { root: true })
           dispatch('world/removeDead', null, { root: true })

@@ -23,7 +23,7 @@
               :key="o.id"
               :object="o"
               :type="OBJECT_TYPES[o.type]"
-              :selected="selectedIds.includes(o.id)"
+              :selected="selectedIds.includes(o.id) || minedIds.has(o.id)"
               @select="select(o.id)"/>
         </TransitionGroup>
       </div>
@@ -96,7 +96,7 @@ import { CAMERA, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import { lineStyle, screenToWorld, worldToScreen } from '@/game/coords'
 import { unitIdsInsideBox } from '@/game/spatial'
 import type { ScreenBox } from '@/game/spatial'
-import type { BuildingType, Point, StaticObject, Unit } from '@/game/types'
+import type { BuildingType, GameEvent, Point, StaticObject, Unit } from '@/game/types'
 
 // Рамка считается рамкой, только если мышь заметно сдвинули, иначе это обычный клик
 const MIN_SELECTION_PX = 5
@@ -118,6 +118,9 @@ const bridges = computed<StaticObject[]>(() =>
     store.getters['world/getObjects'].filter((o: StaticObject) => OBJECT_TYPES[o.type]?.passable))
 const units = computed<Unit[]>(() => store.getters['world/getUnits'])
 const selectedIds = computed<number[]>(() => store.getters['selection/getSelectedIds'])
+// Месторождения, на которые есть приказ добычи: рамка как у выделенных
+const minedIds = computed<Set<number>>(() => new Set(
+    store.getters['events/getActive'].flatMap((e: GameEvent) => e.type === 'mining' && e.targetId !== null ? [e.targetId] : [])))
 const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
 const buildingType = computed<string | null>(() => store.getters['construction/getTypeId'])
 const buildingConfig = computed<BuildingType | null>(() => store.getters['construction/getType'])
@@ -154,19 +157,21 @@ const worldStyle = computed(() => ({
 const attacks = computed(() => {
   const result = []
   for (const unit of units.value) {
-    if (!unit.isAttacking || unit.targetId == null) continue
-    const target = store.getters['world/getById'](unit.targetId)
-    if (!target) continue
-    const from = worldToScreen(unit.position)
-    const to = worldToScreen(target.position)
-    result.push({
-      id: unit.id,
-      lineStyle: lineStyle(from, to),
-      markStyle: {
-        left: to.x + 'px',
-        top: to.y + 'px',
-      },
-    })
+    if (unit.isAttacking && unit.targetId != null) {
+      const target = store.getters['world/getById'](unit.targetId)
+      if (target) {
+        const from = worldToScreen(unit.position)
+        const to = worldToScreen(target.position)
+        result.push({
+          id: unit.id,
+          lineStyle: lineStyle(from, to),
+          markStyle: {
+            left: to.x + 'px',
+            top: to.y + 'px',
+          },
+        })
+      }
+    }
   }
   return result
 })
@@ -219,7 +224,9 @@ const saveMouse = (e: MouseEvent) => {
   mouse.x = e.clientX - rect.left
   mouse.y = e.clientY - rect.top
   mouseInside = true
-  if (buildingType.value) store.dispatch('construction/setCursor', mouse)
+  if (buildingType.value) {
+    store.dispatch('construction/setCursor', mouse)
+  }
   updateEdgeScroll()
   updateSelectionBox()
 }
@@ -230,13 +237,20 @@ const resetMouse = () => {
   store.dispatch('camera/setEdgeScroll', { x: 0, y: 0 })
 }
 
-// ПКМ: приказ выбранным юнитам - идти к точке строем или атаковать чужого юнита под курсором.
-// С зажатым Shift приказ добавляется в конец очереди, без Shift очередь заменяется
+// Статичный выбранный объект
+const clickedObjectId = (e: MouseEvent): number | null => {
+  const element = (e.target as Element | null)?.closest<HTMLElement>('[data-object-id]')
+  return element ? Number(element.dataset.objectId) : null
+}
+
+// ПКМ: приказ выбранным юнитам - добыча на месторождении, атака чужого юнита или здания под курсором,
+// иначе идти к точке строем. С зажатым Shift приказ добавляется в конец очереди, без Shift очередь заменяется
 const moveSelected = (e: MouseEvent) => {
   store.dispatch('events/orderByClick', {
     actorIds: selectedUnits.value.map((u) => u.id),
     point: toWorld(e),
     append: e.shiftKey,
+    objectId: clickedObjectId(e),
   })
 }
 
