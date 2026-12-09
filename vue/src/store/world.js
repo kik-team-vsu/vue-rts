@@ -42,7 +42,9 @@ const canAddObject = (state, {kind, object}) => {
     if (!object || !Number.isSafeInteger(object.id) || object.id <= 0 ||
         !Number.isInteger(object.group) || object.group < 0) return false
     // ID общий для юнитов и статичных объектов
-    if ([...state.objects, ...state.units].some((item) => item.id === object.id)) return false
+    if ([...state.objects, ...state.units].some((item) => item.id === object.id)) {
+      return false
+    }
     if (kind === 'unit' && Object.hasOwn(UNIT_TYPES, object.type)) {
         return Number.isFinite(object.hp) && object.hp > 0 && isAreaFree(state, unitFootprint(object)) &&
             fitsTerrain(state, kind, object, unitFootprint(object))
@@ -146,7 +148,9 @@ export default {
         },
         // Повторная проверка при добавлении: после превью место мог занять юнит
         [MUTATIONS.ADD_OBJECT]: (state, payload) => {
-            if (!canAddObject(state, payload)) return
+            if (!canAddObject(state, payload)) {
+              return
+            }
             // Отделяем позицию от запроса, в том числе реактивного объекта Vue
             const object = {...payload.object, position: {...payload.object.position}}
             if (payload.kind === 'unit') {
@@ -222,7 +226,9 @@ export default {
         [MUTATIONS.MINE_RESOURCE]: (state, {unitId, depositId, secondsPassed}) => {
             const unit = state.units.find((u) => u.id === unitId)
             const deposit = state.objects.find((o) => o.id === depositId)
-            if (!unit || !deposit) return
+            if (!unit || !deposit) {
+              return
+            }
             mine(unit, deposit, secondsPassed)
             unit.isMining = deposit.amount > 0
         },
@@ -230,7 +236,9 @@ export default {
         [MUTATIONS.STORE_CARGO]: (state, id) => {
             const unit = state.units.find((u) => u.id === id)
             const stock = unit && state.resources[unit.group]
-            if (!stock || !unit.cargo || !unit.cargoType) return
+            if (!stock || !unit.cargo || !unit.cargoType) {
+              return
+            }
             stock[unit.cargoType] += unit.cargo
             unit.cargo = 0
             unit.cargoType = null
@@ -244,7 +252,9 @@ export default {
         },
         // Здание начинает создавать юнита; одно задание на здание
         [MUTATIONS.START_PRODUCTION]: (state, job) => {
-            if (state.production.some((item) => item.buildingId === job.buildingId)) return
+            if (state.production.some((item) => item.buildingId === job.buildingId)) {
+              return
+            }
             state.production.push({...job})
         },
         // Время производства идёт вперёд (вызывается только когда мир активен)
@@ -259,7 +269,9 @@ export default {
         },
         // Здание начало строиться; одно задание на здание
         [MUTATIONS.START_CONSTRUCTION]: (state, job) => {
-            if (state.constructions.some((item) => item.objectId === job.objectId)) return
+            if (state.constructions.some((item) => item.objectId === job.objectId)) {
+              return
+            }
             state.constructions.push({...job})
         },
         // Время строительства идёт вперёд (вызывается только когда мир активен)
@@ -280,7 +292,9 @@ export default {
         },
         // Возвращает true при добавлении и false при отказе (для спавна и стройки)
         addObject: ({state, commit, rootState, rootGetters}, payload) => {
-            if (!isActive(rootState, rootGetters) || !payload || !canAddObject(state, payload)) return false
+            if (!isActive(rootState, rootGetters) || !payload || !canAddObject(state, payload)) {
+              return false
+            }
             commit(MUTATIONS.ADD_OBJECT, payload)
             return true
         },
@@ -352,7 +366,9 @@ export default {
             commit(MUTATIONS.REMOVE_CONSTRUCTION, id)
             dispatch('selection/deselect', id, {root: true})
             dispatch('events/cancelActor', id, {root: true})
-            if (!rootGetters['game/isRunning']) dispatch('construction/cancel', null, {root: true})
+            if (!rootGetters['game/isRunning']) {
+              dispatch('construction/cancel', null, {root: true})
+            }
         },
         // Строительство: здание появляется на карте сразу и строится buildSeconds секунд.
         // Задание запускает construction/place после установки здания

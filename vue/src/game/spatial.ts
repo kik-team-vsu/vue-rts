@@ -79,13 +79,17 @@ const segmentIntersectsObstacle = (from: Point, to: Point, area: Footprint, obst
     const min = obstacle.position[axis] - half
     const max = obstacle.position[axis] + half
     if (delta === 0) {
-      if (from[axis] <= min || from[axis] >= max) return false
+      if (from[axis] <= min || from[axis] >= max) {
+        return false
+      }
     } else {
       const t1 = (min - from[axis]) / delta
       const t2 = (max - from[axis]) / delta
       enter = Math.max(enter, Math.min(t1, t2))
       leave = Math.min(leave, Math.max(t1, t2))
-      if (enter >= leave) return false
+      if (enter >= leave) {
+        return false
+      }
     }
   }
   return enter < leave
@@ -104,7 +108,9 @@ export const objectsSweepFree = (
       scratch.position = object.position
       scratch.halfWidth = type.width / 2
       scratch.halfHeight = type.height / 2
-      if (segmentIntersectsObstacle(from, to, area, scratch)) return false
+      if (segmentIntersectsObstacle(from, to, area, scratch)) {
+        return false
+      }
     }
   }
   return true
@@ -115,14 +121,18 @@ export const sweepFootprintsFree = (
   footprints: readonly Footprint[], from: Point, to: Point, area: Footprint,
 ): boolean => {
   for (const obstacle of footprints) {
-    if (!isValidFootprint(obstacle) || segmentIntersectsObstacle(from, to, area, obstacle)) return false
+    if (!isValidFootprint(obstacle) || segmentIntersectsObstacle(from, to, area, obstacle)) {
+      return false
+    }
   }
   return true
 }
 
 // Занятость вычисляется по текущему миру без отдельного кэша
 export const isAreaFree = (world: CollisionWorld, area: Footprint, options: CollisionOptions = {}): boolean => {
-  if (!isInsideMap(area)) return false
+  if (!isInsideMap(area)) {
+    return false
+  }
   const scratch: Footprint = { position: { x: 0, y: 0 }, halfWidth: 0, halfHeight: 0 }
   for (const object of world.objects) {
     if (object.id !== options.ignoreId && !OBJECT_TYPES[object.type]?.passable) {
@@ -187,7 +197,9 @@ export const findNearestFreePosition = (
   let bestDistance = Infinity // квадрат расстояния до лучшего кандидата
   const visit = (dx: number, dy: number) => {
     const distance = (dx * dx + dy * dy) * SEARCH_STEP ** 2
-    if (distance >= bestDistance) return
+    if (distance >= bestDistance) {
+      return
+    }
     const point = { x: origin.x + dx * SEARCH_STEP, y: origin.y + dy * SEARCH_STEP }
     if (available(point)) {
       best = point

@@ -61,7 +61,9 @@ export const isHidden = (point: Point, objects: readonly StaticObject[], margin:
     const halfHeight = shape.halfHeight + margin
     const tMin = Math.max(0, -halfWidth - x, -halfHeight - y)
     const tMax = Math.min(shape.hidden, halfWidth - x, halfHeight - y)
-    if (tMin < tMax) return true
+    if (tMin < tMax) {
+      return true
+    }
   }
   return false
 }
@@ -81,9 +83,13 @@ export const isSegmentFreeStatic = (
   from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: NavigationOptions = {},
 ): boolean => {
   const area = squareFootprint(from, margin)
-  if (!isInsideMap(area) || !isInsideMap({ ...area, position: to })) return false
+  if (!isInsideMap(area) || !isInsideMap({ ...area, position: to })) {
+    return false
+  }
   const scratch: Footprint = { position: { x: 0, y: 0 }, halfWidth: 0, halfHeight: 0 }
-  if (!objectsSweepFree(objects, from, to, area, scratch, options.ignoreId)) return false
+  if (!objectsSweepFree(objects, from, to, area, scratch, options.ignoreId)) {
+    return false
+  }
   const map = options.terrainMap ?? EMPTY_TERRAIN
   const bridges = bridgesOf(objects)
   let stepTerrain = map.hasSolid
@@ -96,7 +102,9 @@ export const isSegmentFreeStatic = (
       bridge.position.x - bridge.halfWidth <= x1 &&
       bridge.position.y + bridge.halfHeight >= y0 &&
       bridge.position.y - bridge.halfHeight <= y1)
-    if (!spanned) return false
+    if (!spanned) {
+      return false
+    }
     stepTerrain = true
   }
   const count = Math.ceil(Math.sqrt((to.x - from.x) ** 2 + (to.y - from.y) ** 2) / HIDDEN_STEP)
@@ -107,11 +115,17 @@ export const isSegmentFreeStatic = (
     const t = i / count
     probe.x = from.x + (to.x - from.x) * t
     probe.y = from.y + (to.y - from.y) * t
-    if (stepTerrain && !isFootprintTerrainPassable(probeArea, map, options.terrain, bridges)) return false
+    if (stepTerrain && !isFootprintTerrainPassable(probeArea, map, options.terrain, bridges)) {
+      return false
+    }
     // Из визуальной зоны разрешён выход; физическое наложение проверено выше
     const hidden = isHidden(probe, objects, margin)
-    if (hidden && !leaving) return false
-    if (!hidden) leaving = false
+    if (hidden && !leaving) {
+      return false
+    }
+    if (!hidden) {
+      leaving = false
+    }
   }
   return true
 }

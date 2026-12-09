@@ -25,7 +25,9 @@ export const cellToPoint = (cell: number): Point => ({ x: cellX(cell % COLS), y:
 export const pointToCell = (point: Point): number => {
   const col = Math.round((point.x + MAP.width / 2) / SEARCH_STEP)
   const row = Math.round((point.y + MAP.height / 2) / SEARCH_STEP)
-  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return -1
+  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) {
+    return -1
+  }
   return row * COLS + col
 }
 
@@ -61,7 +63,9 @@ const paintArea = (blocked: Uint8Array, near: Uint8Array, area: Footprint, margi
 // Закрашиваем её пошагово: это объединение квадратов вдоль диагонали
 const paintHidden = (hidden: Uint8Array, near: Uint8Array, object: StaticObject, margin: number) => {
   const type = OBJECT_TYPES[object.type]
-  if (!type?.wallHeight) return
+  if (!type?.wallHeight) {
+    return
+  }
   const height = (type.wallHeight + (type.roofHeight ?? 0)) / ISO_SCALE
   const steps = Math.ceil(height / (SEARCH_STEP / 2))
   for (let i = 0; i <= steps; i++) {
@@ -155,7 +159,9 @@ export const navigationGrid = (
   let grid = gridCache.get(key)
   if (!grid) {
     grid = buildGrid(objects, margin, terrain, map)
-    if (gridCache.size >= GRID_CACHE_SIZE) gridCache.delete(gridCache.keys().next().value!)
+    if (gridCache.size >= GRID_CACHE_SIZE) {
+      gridCache.delete(gridCache.keys().next().value!)
+    }
   }
   gridCache.delete(key)
   gridCache.set(key, grid) // свежий ключ в конец: вытесняется самый старый
@@ -166,7 +172,9 @@ export const navigationGrid = (
 // Кэш рёбер edge не копируем и не чистим: он хранит только статические вердикты
 // (объекты, местность, перекрытия), которые от юнитов не зависят
 export const withDynamicBlockers = (grid: NavigationGrid, blockers: readonly Footprint[], margin: number): NavigationGrid => {
-  if (!blockers.length) return grid
+  if (!blockers.length) {
+    return grid
+  }
   const blocked = grid.blocked.slice()
   const near = grid.near.slice()
   for (const area of blockers) paintArea(blocked, near, area, margin)
@@ -177,7 +185,9 @@ export const withDynamicBlockers = (grid: NavigationGrid, blockers: readonly Foo
 // Обход идёт от цели по всей карте и не ограничен масками, иначе первая найденная
 // клетка оказывается не ближайшей, а случайной точкой на периметре препятствия
 export const nearestReachableCell = (grid: NavigationGrid, goalCell: number, components: ReadonlySet<number>): number => {
-  if (goalCell < 0) return -1
+  if (goalCell < 0) {
+    return -1
+  }
   const distances = new Int32Array(COLS * ROWS).fill(-1)
   const queue = new Int32Array(COLS * ROWS)
   let head = 0
@@ -215,8 +225,12 @@ export const nearestReachableCell = (grid: NavigationGrid, goalCell: number, com
 // Компонента точки: её клетки или соседней, если точка у самой границы
 export const componentAt = (grid: NavigationGrid, point: Point): number => {
   const cell = pointToCell(point)
-  if (cell < 0) return -1
-  if (grid.component[cell] >= 0) return grid.component[cell]
+  if (cell < 0) {
+    return -1
+  }
+  if (grid.component[cell] >= 0) {
+    return grid.component[cell]
+  }
   const col = cell % COLS
   const row = (cell - col) / COLS
   for (let dy = -1; dy <= 1; dy++) {
@@ -225,7 +239,9 @@ export const componentAt = (grid: NavigationGrid, point: Point): number => {
       const nextRow = row + dy
       if (nextCol >= 0 && nextCol < COLS && nextRow >= 0 && nextRow < ROWS) {
         const component = grid.component[nextRow * COLS + nextCol]
-        if (component >= 0) return component
+        if (component >= 0) {
+          return component
+        }
       }
     }
   }

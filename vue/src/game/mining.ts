@@ -65,6 +65,8 @@ export const mine = (unit: Unit, deposit: StaticObject, secondsPassed: number): 
   unit.miningProgress = progress - taken
   unit.cargo = (unit.cargo ?? 0) + taken
   const resource = resourceOf(deposit)
-  if (taken > 0 && resource) unit.cargoType = resource
+  if (taken > 0 && resource) {
+    unit.cargoType = resource
+  }
   deposit.amount = (deposit.amount ?? 0) - taken
 }

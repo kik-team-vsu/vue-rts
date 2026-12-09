@@ -13,7 +13,9 @@ const emptyRow = () => ({ killedUnits: 0, killedBuildings: 0 })
 
 // Строка группы; если группы ещё нет, создаём
 const rowOf = (state, group) => {
-  if (!(group in state.groups)) state.groups[group] = emptyRow()
+  if (!(group in state.groups)) {
+    state.groups[group] = emptyRow()
+  }
   return state.groups[group]
 }
 
@@ -46,7 +48,9 @@ export default {
     },
     [MUTATIONS.ADD_KILL]: (state, { group, isBuilding }) => {
       const row = rowOf(state, group)
-      if (isBuilding) row.killedBuildings++
+      if (isBuilding) {
+        row.killedBuildings++
+      }
       else row.killedUnits++
     },
   },

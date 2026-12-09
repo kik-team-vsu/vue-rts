@@ -71,11 +71,15 @@ export default {
     // Пауза: нажали - стоим, ещё раз - продолжаем
     togglePause: ({ state, commit, dispatch }) => {
       commit(MUTATIONS.SET_PAUSED, !state.paused)
-      if (state.paused) dispatch('construction/cancel', null, { root: true })
+      if (state.paused) {
+        dispatch('construction/cancel', null, { root: true })
+      }
     },
     // Выбрать режим игры в меню; если такого режима нет, ничего не делаем
     setMode: ({ commit }, mode) => {
-      if (GAME_MODES.some((m) => m.id === mode)) commit(MUTATIONS.SET_MODE, mode)
+      if (GAME_MODES.some((m) => m.id === mode)) {
+        commit(MUTATIONS.SET_MODE, mode)
+      }
     },
     // Запустить сценарий по id
     loadScenario: ({ commit, dispatch }, id) => {

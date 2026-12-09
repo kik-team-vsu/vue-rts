@@ -224,7 +224,9 @@ const saveMouse = (e: MouseEvent) => {
   mouse.x = e.clientX - rect.left
   mouse.y = e.clientY - rect.top
   mouseInside = true
-  if (buildingType.value) store.dispatch('construction/setCursor', mouse)
+  if (buildingType.value) {
+    store.dispatch('construction/setCursor', mouse)
+  }
   updateEdgeScroll()
   updateSelectionBox()
 }

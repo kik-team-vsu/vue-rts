@@ -57,9 +57,7 @@ const paintZone = (cells: Uint8Array, zone: TerrainZone, code: number) => {
   const minRow = Math.max(0, zone.row)
   const maxRow = Math.min(TERRAIN_ROWS - 1, zone.row + zone.rows - 1)
   for (let row = minRow; row <= maxRow; row++) {
-    for (let col = minCol; col <= maxCol; col++) {
-      cells[row * TERRAIN_COLS + col] = code
-    }
+    cells.fill(code, row * TERRAIN_COLS + minCol, row * TERRAIN_COLS + maxCol + 1)
   }
 }
 
@@ -73,7 +71,9 @@ export const buildTerrainMap = (zones: readonly TerrainZone[]): TerrainMap => {
   }
   const water: number[] = []
   for (let i = 0; i < cells.length; i++) {
-    if (isWaterCell(cells[i])) water.push(i)
+    if (isWaterCell(cells[i])) {
+      water.push(i)
+    }
   }
   for (const i of water) {
     const col = i % TERRAIN_COLS
@@ -84,13 +84,14 @@ export const buildTerrainMap = (zones: readonly TerrainZone[]): TerrainMap => {
         const nextRow = row + dy
         if (nextCol >= 0 && nextCol < TERRAIN_COLS && nextRow >= 0 && nextRow < TERRAIN_ROWS) {
           const j = nextRow * TERRAIN_COLS + nextCol
-          if (cells[j] === CELL_LAND) cells[j] = CELL_SAND
+          if (cells[j] === CELL_LAND) {
+            cells[j] = CELL_SAND
+          }
         }
       }
     }
   }
-  let hasSolid = false
-  for (let i = 0; i < cells.length && !hasSolid; i++) hasSolid = isSolidCell(cells[i])
+  const hasSolid = cells.some(isSolidCell)
   return {
     cells,
     hasSolid,
@@ -152,19 +153,25 @@ export const terrainRects = (map: TerrainMap): TerrainRect[] => {
 const terrainCellAt = (map: TerrainMap, x: number, y: number): number => {
   const col = Math.floor((x + MAP.width / 2) / MAP.cell)
   const row = Math.floor((y + MAP.height / 2) / MAP.cell)
-  if (col < 0 || col >= TERRAIN_COLS || row < 0 || row >= TERRAIN_ROWS) return CELL_LAND
+  if (col < 0 || col >= TERRAIN_COLS || row < 0 || row >= TERRAIN_ROWS) {
+    return CELL_LAND
+  }
   return map.cells[row * TERRAIN_COLS + col]
 }
 
 export const hasSolidTerrainUnder = (map: TerrainMap | undefined, area: Footprint): boolean => {
-  if (!map?.hasSolid) return false
+  if (!map?.hasSolid) {
+    return false
+  }
   const minCol = Math.max(0, Math.floor((area.position.x - area.halfWidth + MAP.width / 2) / MAP.cell))
   const maxCol = Math.min(TERRAIN_COLS - 1, Math.ceil((area.position.x + area.halfWidth + MAP.width / 2) / MAP.cell) - 1)
   const minRow = Math.max(0, Math.floor((area.position.y - area.halfHeight + MAP.height / 2) / MAP.cell))
   const maxRow = Math.min(TERRAIN_ROWS - 1, Math.ceil((area.position.y + area.halfHeight + MAP.height / 2) / MAP.cell) - 1)
   for (let row = minRow; row <= maxRow; row++) {
     for (let col = minCol; col <= maxCol; col++) {
-      if (isSolidCell(map.cells[row * TERRAIN_COLS + col])) return true
+      if (isSolidCell(map.cells[row * TERRAIN_COLS + col])) {
+        return true
+      }
     }
   }
   return false
@@ -182,7 +189,9 @@ export const isFootprintTerrainPassable = (
   for (let i = -1; i <= 1; i++) {
     for (let j = -1; j <= 1; j++) {
       const cell = terrainCellAt(map, x + i * dx, y + j * dy)
-      if (cell === CELL_MOUNTAIN) return false
+      if (cell === CELL_MOUNTAIN) {
+        return false
+      }
       if (!(terrain === undefined || terrain === 'both' || terrainClassOfCell(cell) === terrain ||
         isOnBridgeXY(x + i * dx, y + j * dy, bridges))) return false
     }

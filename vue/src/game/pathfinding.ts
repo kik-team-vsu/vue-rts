@@ -34,7 +34,9 @@ class PathQueue {
     this.items.push(item)
     while (index > 0) {
       const parent = Math.floor((index - 1) / 2)
-      if (this.items[parent].priority <= item.priority) break
+      if (this.items[parent].priority <= item.priority) {
+        break
+      }
       this.items[index] = this.items[parent]
       index = parent
     }
@@ -48,8 +50,12 @@ class PathQueue {
       let index = 0
       while (index * 2 + 1 < this.items.length) {
         let child = index * 2 + 1
-        if (child + 1 < this.items.length && this.items[child + 1].priority < this.items[child].priority) child++
-        if (last.priority <= this.items[child].priority) break
+        if (child + 1 < this.items.length && this.items[child + 1].priority < this.items[child].priority) {
+          child++
+        }
+        if (last.priority <= this.items[child].priority) {
+          break
+        }
         this.items[index] = this.items[child]
         index = child
       }
@@ -66,19 +72,25 @@ class PathQueue {
 // Видимость не строго монотонна, поэтому найденная точка может быть не самой дальней -
 // путь от этого лишь чуть менее сглажен, каждый оставленный участок проверен
 const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => boolean): Point[] => {
-  if (!points.length) return points
+  if (!points.length) {
+    return points
+  }
   const result: Point[] = []
   const last = points.length - 1
   let anchor = from
   let index = 0
   while (index < last) {
-    if (free(anchor, points[last])) break
+    if (free(anchor, points[last])) {
+      break
+    }
     // free(anchor, points[index]) уже известно: точка попала в путь проверенным участком
     let lo = index // свободно
     let hi = last // занято: проверили строкой выше
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1
-      if (free(anchor, points[mid])) lo = mid
+      if (free(anchor, points[mid])) {
+        lo = mid
+      }
       else hi = mid
     }
     result.push(points[lo])
@@ -113,7 +125,9 @@ export const findPath = (
     terrain: options.terrain, terrainMap: options.terrainMap,
   })
   const free = (a: Point, b: Point) => staticFree(a, b) && dynamicFree(a, b)
-  if (!free(from, from)) return []
+  if (!free(from, from)) {
+    return []
+  }
 
   // Старт между узлами соединяем с сеткой только свободными отрезками
   const seeds: number[] = []
@@ -126,7 +140,9 @@ export const findPath = (
       const row = startRow + dy
       if (col >= 0 && col < COLS && row >= 0 && row < ROWS) {
         const cell = row * COLS + col
-        if (!blocked[cell] && free(from, cellToPoint(cell))) seeds.push(cell)
+        if (!blocked[cell] && free(from, cellToPoint(cell))) {
+          seeds.push(cell)
+        }
       }
     }
   }
@@ -142,12 +158,18 @@ export const findPath = (
   // Цель в другой компоненте недостижима: не обходим всю карту, а сразу решаем,
   // отказать в приказе или остановиться у ближайшей достижимой клетки к цели
   if (knownStart && (!goal || !startComponents.has(componentAt(grid, goal)))) {
-    if (options.allowPartial === false) return []
+    if (options.allowPartial === false) {
+      return []
+    }
     const cell = nearestReachableCell(grid, pointToCell(goal ?? to), startComponents)
     goal = cell === -1 ? null : cellToPoint(cell)
   }
-  if (!goal || distance(from, goal) < COLLISION_EPSILON) return []
-  if (free(from, goal)) return [goal]
+  if (!goal || distance(from, goal) < COLLISION_EPSILON) {
+    return []
+  }
+  if (free(from, goal)) {
+    return [goal]
+  }
 
   const goalX = goal.x
   const goalY = goal.y
@@ -239,10 +261,14 @@ export const findPath = (
   }
 
   // Для недостижимой цели возвращаем частичный путь, только если он разрешён
-  if (best === -1 || (!reached && options.allowPartial === false)) return []
+  if (best === -1 || (!reached && options.allowPartial === false)) {
+    return []
+  }
   const points: Point[] = []
   for (let cell = best; cell !== -1; cell = parent[cell]) points.push(cellToPoint(cell))
   points.reverse()
-  if (reached) points.push(goal)
+  if (reached) {
+    points.push(goal)
+  }
   return smoothPath(from, points, free).filter((point) => distance(from, point) > COLLISION_EPSILON)
 }

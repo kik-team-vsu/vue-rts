@@ -71,11 +71,14 @@ export default {
     // все события объекта по порядку выполнения: от текущего по ссылкам nextId
     getByActor: (state) => (actorId) => {
       const events = state.list.filter((e) => e.actorId === actorId)
+      const byId = new Map(events.map((e) => [e.id, e]))
+      // голова цепочки - событие, которого нет в nextId остальных
+      const referenced = new Set(events.map((e) => e.nextId))
+      let event = events.find((e) => !referenced.has(e.id))
       const result = []
-      let event = events.find((e) => !events.some((other) => other.nextId === e.id))
       while (event) {
         result.push(event)
-        event = events.find((e) => e.id === result[result.length - 1].nextId)
+        event = byId.get(event.nextId)
       }
       return result
     },
@@ -267,7 +270,9 @@ export default {
         const isBuildingTarget = !!target && isAttackableBuilding(target)
         if (!unit || !(isUnitTarget || isBuildingTarget)) {
           // Юнит пропал или цель умерла - выходим из режима атаки
-          if (unit) commit('world/STOP_ATTACK', unit.id, { root: true })
+          if (unit) {
+            commit('world/STOP_ATTACK', unit.id, { root: true })
+          }
           dispatch('complete', event.id)
         } else {
           // Юнит в радиусе, если дошёл до корпуса цели; здание мерим до стен -
@@ -277,7 +282,9 @@ export default {
             : distanceToBuilding(unit, target) <= ATTACK_RANGE
           if (inRange) {
             // В радиусе атаки стоим и бьём, приказ движения больше не нужен
-            if (unit.target) commit('world/STOP_UNIT', unit.id, { root: true })
+            if (unit.target) {
+              commit('world/STOP_UNIT', unit.id, { root: true })
+            }
             const stats = UNIT_TYPES[unit.type]
             commit('world/APPLY_DAMAGE', {
               targetId: target.id,
@@ -313,7 +320,9 @@ export default {
         const depleted = !isDeposit(deposit)
         // Рабочий пропал, либо месторождение исчерпано и исчезло, а груза нет: приказ выполнен
         if (!unit || (depleted && !unit.cargo)) {
-          if (unit) commit('world/STOP_MINING', unit.id, { root: true })
+          if (unit) {
+            commit('world/STOP_MINING', unit.id, { root: true })
+          }
           dispatch('complete', event.id)
         } else {
           const delivering = unit.cargo > 0 &&
@@ -327,7 +336,9 @@ export default {
             commit('world/STOP_MINING', unit.id, { root: true })
           } else if (distanceToBuilding(unit, goal) <= MINING_RANGE) {
             // В радиусе стоим и работаем: добываем или сдаём груз, приказ движения больше не нужен
-            if (unit.target) commit('world/STOP_UNIT', unit.id, { root: true })
+            if (unit.target) {
+              commit('world/STOP_UNIT', unit.id, { root: true })
+            }
             if (delivering) {
               commit('world/STORE_CARGO', unit.id, { root: true })
             } else {
