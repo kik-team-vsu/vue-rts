@@ -43,11 +43,12 @@ export const nearestWarehouse = (
   let warehouse: StaticObject | null = null
   let bestDistance = Infinity
   for (const object of objects) {
-    if (!OBJECT_TYPES[object.type]?.storage || object.group !== unit.group || !isBuilt(object)) continue
-    const distance = Math.hypot(object.position.x - unit.position.x, object.position.y - unit.position.y)
-    if (distance < bestDistance) {
-      warehouse = object
-      bestDistance = distance
+    if (OBJECT_TYPES[object.type]?.storage && object.group === unit.group && isBuilt(object)) {
+      const distance = Math.hypot(object.position.x - unit.position.x, object.position.y - unit.position.y)
+      if (distance < bestDistance) {
+        warehouse = object
+        bestDistance = distance
+      }
     }
   }
   return warehouse
@@ -64,6 +65,8 @@ export const mine = (unit: Unit, deposit: StaticObject, secondsPassed: number): 
   unit.miningProgress = progress - taken
   unit.cargo = (unit.cargo ?? 0) + taken
   const resource = resourceOf(deposit)
-  if (taken > 0 && resource) unit.cargoType = resource
+  if (taken > 0 && resource) {
+    unit.cargoType = resource
+  }
   deposit.amount = (deposit.amount ?? 0) - taken
 }

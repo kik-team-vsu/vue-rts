@@ -109,7 +109,11 @@ const stock = computed<Record<ResourceType, number>>(() =>
     store.getters['world/getResources'](selectedGroup.value) ?? emptyStock())
 
 const costParts = (cost: ResourceCost, groupStock?: Record<ResourceType, number>) =>
-    (Object.keys(cost) as ResourceType[]).map((resource) => resourcePart(resource, cost[resource], groupStock))
+    (Object.keys(cost) as ResourceType[]).map((resource, index) => {
+      // у всех частей цены, кроме первой, впереди разделитель ' · '
+      const part = resourcePart(resource, cost[resource], groupStock)
+      return index > 0 ? { ...part, text: ' · ' + part.text } : part
+    })
 
 // Сколько живых зданий этого типа уже есть у выбранной группы: у каждой группы свой лимит
 const buildingCount = (typeId: string) =>
@@ -254,10 +258,6 @@ const run = (command: Command) => {
   }
 
   &__part {
-    & + &::before {
-      content: ' · ';
-    }
-
     &--missing {
       color: $warning-color;
       font-weight: bold;

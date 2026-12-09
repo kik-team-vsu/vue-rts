@@ -71,11 +71,14 @@ export default {
     // все события объекта по порядку выполнения: от текущего по ссылкам nextId
     getByActor: (state) => (actorId) => {
       const events = state.list.filter((e) => e.actorId === actorId)
+      const byId = new Map(events.map((e) => [e.id, e]))
+      // голова цепочки - событие, которого нет в nextId остальных
+      const referenced = new Set(events.map((e) => e.nextId))
+      let event = events.find((e) => !referenced.has(e.id))
       const result = []
-      let event = events.find((e) => !events.some((other) => other.nextId === e.id))
       while (event) {
         result.push(event)
-        event = events.find((e) => e.id === result[result.length - 1].nextId)
+        event = byId.get(event.nextId)
       }
       return result
     },
@@ -226,12 +229,11 @@ export default {
       const units = toRaw(rootGetters['world/getUnits'])
       const busy = new Set(state.list.map((e) => e.actorId))
       for (const unit of units) {
-        if (busy.has(unit.id) || !canAutoAttack(unit)) {
-          continue
-        }
-        const enemy = nearestEnemy(unit, units)
-        if (enemy) {
-          dispatch('create', { type: 'attack', actorId: unit.id, target: { ...enemy.position }, targetId: enemy.id })
+        if (!busy.has(unit.id) && canAutoAttack(unit)) {
+          const enemy = nearestEnemy(unit, units)
+          if (enemy) {
+            dispatch('create', { type: 'attack', actorId: unit.id, target: { ...enemy.position }, targetId: enemy.id })
+          }
         }
       }
     },
@@ -268,36 +270,40 @@ export default {
         const isBuildingTarget = !!target && isAttackableBuilding(target)
         if (!unit || !(isUnitTarget || isBuildingTarget)) {
           // Юнит пропал или цель умерла - выходим из режима атаки
-          if (unit) commit('world/STOP_ATTACK', unit.id, { root: true })
+          if (unit) {
+            commit('world/STOP_ATTACK', unit.id, { root: true })
+          }
           dispatch('complete', event.id)
-          continue
-        }
-        // Юнит в радиусе, если дошёл до корпуса цели; здание мерим до стен -
-        // центр большого здания дальше от стен, чем запас дальности атаки
-        const inRange = isUnitTarget
-          ? Math.hypot(unit.position.x - target.position.x, unit.position.y - target.position.y) <= attackRange(unit, target)
-          : distanceToBuilding(unit, target) <= ATTACK_RANGE
-        if (inRange) {
-          // В радиусе атаки стоим и бьём, приказ движения больше не нужен
-          if (unit.target) commit('world/STOP_UNIT', unit.id, { root: true })
-          const stats = UNIT_TYPES[unit.type]
-          commit('world/APPLY_DAMAGE', {
-            targetId: target.id,
-            damage: stats.strength * stats.attackSpeed * secondsPassed,
-          }, { root: true })
-          commit('stats/NOTE_HIT', { targetId: target.id, group: unit.group }, { root: true })
-          continue
-        }
-        // Цель жива, но отошла от точки приказа дальше дальности атаки - догоняем по текущей позиции.
-        const goal = event.target
-        if (!goal || Math.hypot(target.position.x - goal.x, target.position.y - goal.y) > ATTACK_RANGE) {
-          commit(MUTATIONS.SET_EVENT_TARGET, { id: event.id, target: { ...target.position } })
-          commit('world/SET_UNIT_TARGET', {
-            id: unit.id,
-            target: { ...target.position },
-            targetId: target.id,
-            isAttacking: true,
-          }, { root: true })
+        } else {
+          // Юнит в радиусе, если дошёл до корпуса цели; здание мерим до стен -
+          // центр большого здания дальше от стен, чем запас дальности атаки
+          const inRange = isUnitTarget
+            ? Math.hypot(unit.position.x - target.position.x, unit.position.y - target.position.y) <= attackRange(unit, target)
+            : distanceToBuilding(unit, target) <= ATTACK_RANGE
+          if (inRange) {
+            // В радиусе атаки стоим и бьём, приказ движения больше не нужен
+            if (unit.target) {
+              commit('world/STOP_UNIT', unit.id, { root: true })
+            }
+            const stats = UNIT_TYPES[unit.type]
+            commit('world/APPLY_DAMAGE', {
+              targetId: target.id,
+              damage: stats.strength * stats.attackSpeed * secondsPassed,
+            }, { root: true })
+            commit('stats/NOTE_HIT', { targetId: target.id, group: unit.group }, { root: true })
+          } else {
+            // Цель жива, но отошла от точки приказа дальше дальности атаки - догоняем по текущей позиции.
+            const goal = event.target
+            if (!goal || Math.hypot(target.position.x - goal.x, target.position.y - goal.y) > ATTACK_RANGE) {
+              commit(MUTATIONS.SET_EVENT_TARGET, { id: event.id, target: { ...target.position } })
+              commit('world/SET_UNIT_TARGET', {
+                id: unit.id,
+                target: { ...target.position },
+                targetId: target.id,
+                isAttacking: true,
+              }, { root: true })
+            }
+          }
         }
       }
     },
@@ -314,44 +320,44 @@ export default {
         const depleted = !isDeposit(deposit)
         // Рабочий пропал, либо месторождение исчерпано и исчезло, а груза нет: приказ выполнен
         if (!unit || (depleted && !unit.cargo)) {
-          if (unit) commit('world/STOP_MINING', unit.id, { root: true })
+          if (unit) {
+            commit('world/STOP_MINING', unit.id, { root: true })
+          }
           dispatch('complete', event.id)
-          continue
-        }
-        const delivering = unit.cargo > 0 &&
-          (depleted || unit.cargo >= carryCapacity(unit) || unit.cargoType !== resourceOf(deposit))
-        const goal = delivering ? nearestWarehouse(objects, unit, isBuilt) : deposit
-        if (!goal) {
-          // У группы нет готового склада (не построен или разрушен): рабочий стоит и ждёт с грузом
-          if (unit.target) {
-            commit('world/STOP_UNIT', unit.id, { root: true })
-          }
-          commit('world/STOP_MINING', unit.id, { root: true })
-          continue
-        }
-        // В радиусе стоим и работаем: добываем или сдаём груз, приказ движения больше не нужен
-        if (distanceToBuilding(unit, goal) <= MINING_RANGE) {
-          if (unit.target) commit('world/STOP_UNIT', unit.id, { root: true })
-          if (delivering) {
-            commit('world/STORE_CARGO', unit.id, { root: true })
-          } else {
-            commit('world/MINE_RESOURCE', { unitId: unit.id, depositId: deposit.id, secondsPassed }, { root: true })
-          }
-          continue
-        }
-        const changed = !samePoint(event.target, goal.position)
-        if (unit.target && !changed) {
-          continue
-        }
-        if (changed) {
-          commit(MUTATIONS.SET_EVENT_TARGET, { id: event.id, target: { ...goal.position } })
         } else {
-          commit('world/WAIT_UNIT', { id: unit.id, secondsPassed }, { root: true })
-          if ((unit.blockedFor ?? 0) + secondsPassed < REPATH_SECONDS) {
-            continue
+          const delivering = unit.cargo > 0 &&
+            (depleted || unit.cargo >= carryCapacity(unit) || unit.cargoType !== resourceOf(deposit))
+          const goal = delivering ? nearestWarehouse(objects, unit, isBuilt) : deposit
+          if (!goal) {
+            // У группы нет готового склада (не построен или разрушен): рабочий стоит и ждёт с грузом
+            if (unit.target) {
+              commit('world/STOP_UNIT', unit.id, { root: true })
+            }
+            commit('world/STOP_MINING', unit.id, { root: true })
+          } else if (distanceToBuilding(unit, goal) <= MINING_RANGE) {
+            // В радиусе стоим и работаем: добываем или сдаём груз, приказ движения больше не нужен
+            if (unit.target) {
+              commit('world/STOP_UNIT', unit.id, { root: true })
+            }
+            if (delivering) {
+              commit('world/STORE_CARGO', unit.id, { root: true })
+            } else {
+              commit('world/MINE_RESOURCE', { unitId: unit.id, depositId: deposit.id, secondsPassed }, { root: true })
+            }
+          } else {
+            const changed = !samePoint(event.target, goal.position)
+            if (changed) {
+              commit(MUTATIONS.SET_EVENT_TARGET, { id: event.id, target: { ...goal.position } })
+              commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...goal.position } }, { root: true })
+            } else if (!unit.target) {
+              // Заблокированному рабочему маршрут перепрокладываем раз в REPATH_SECONDS
+              commit('world/WAIT_UNIT', { id: unit.id, secondsPassed }, { root: true })
+              if ((unit.blockedFor ?? 0) + secondsPassed >= REPATH_SECONDS) {
+                commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...goal.position } }, { root: true })
+              }
+            }
           }
         }
-        commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...goal.position } }, { root: true })
       }
     },
     // Каждый кадр после движения: событие move выполнено, если юнит дошёл или пути нет; юнит пропал - событие тоже.

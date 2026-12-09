@@ -54,7 +54,9 @@ export default {
   },
   actions: {
     start: ({ commit, rootState, rootGetters }, typeId) => {
-      if (!rootGetters['game/isRunning'] || rootState.game.paused || !getBuildingType(typeId)) return false
+      if (!rootGetters['game/isRunning'] || rootState.game.paused || !getBuildingType(typeId)) {
+        return false
+      }
       commit('SET_TYPE', typeId)
       return true
     },
@@ -63,13 +65,17 @@ export default {
     setViewport: ({ commit }, size) => commit('SET_VIEWPORT', size),
     // Выбор группы для строительства: только целые положительные номера
     setGroup: ({ commit }, group) => {
-      if (!Number.isInteger(group) || group <= 0) return
+      if (!Number.isInteger(group) || group <= 0) {
+        return
+      }
       commit('SET_GROUP', group)
     },
     place: async ({ state, getters, commit, dispatch, rootState }) => {
       // Геттер проверяет актуальное место повторно, включая только что вошедшего юнита
       const placement = getters.getPlacement
-      if (!placement?.valid) return false
+      if (!placement?.valid) {
+        return false
+      }
       const typeId = state.typeId
       const type = getBuildingType(typeId)
       const objectId = rootState.world.nextObjectId
@@ -87,7 +93,9 @@ export default {
         commit('world/SPEND_RESOURCES', { group: state.group, cost: type.cost }, { root: true })
         // Здание стоит на карте, но строится ещё buildSeconds секунд (world/updateConstruction)
         dispatch('world/startConstruction', objectId, { root: true })
-        if (state.typeId === typeId) commit('SET_TYPE', null)
+        if (state.typeId === typeId) {
+          commit('SET_TYPE', null)
+        }
       }
       return added
     },

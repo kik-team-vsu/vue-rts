@@ -16,8 +16,12 @@
       <div class="game-unit__arm game-unit__arm--left" />
       <!-- в правой руке инструмент из типа юнита: этой рукой юнит бьёт. Без weapon рука пустая -->
       <div class="game-unit__arm game-unit__arm--right">
-        <div v-if="weapon === 'hammer'" class="game-unit__hammer" />
-        <div v-else-if="weapon === 'axe'" class="game-unit__axe" />
+        <div v-if="weapon === 'hammer'" class="game-unit__hammer">
+          <div class="game-unit__hammer-head" />
+        </div>
+        <div v-else-if="weapon === 'axe'" class="game-unit__axe">
+          <div class="game-unit__axe-blade" />
+        </div>
       </div>
       <!-- груз рабочего: узелок цвета ресурса в левой руке, пока рабочий его несёт -->
       <div v-if="cargoColor" class="game-unit__cargo" :style="{ backgroundColor: cargoColor }" />
@@ -293,8 +297,7 @@ $leg-step: 25deg;
   }
 
   // лезвие топора
-  &__axe::after {
-    content: '';
+  &__axe-blade {
     position: absolute;
     left: -7px;
     bottom: -1px;
@@ -305,8 +308,7 @@ $leg-step: 25deg;
   }
 
   // боёк молотка
-  &__hammer::after {
-    content: '';
+  &__hammer-head {
     position: absolute;
     left: -4px;
     bottom: -1px;

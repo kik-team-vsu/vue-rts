@@ -46,16 +46,15 @@ const orders = computed(() => {
     const queue: GameEvent[] = store.getters['events/getByActor'](unit.id)
     let from = unit.position
     for (const event of queue) {
-      if ((event.type !== 'move' && event.type !== 'mining') || !event.target) {
-        continue
-      }
-      // текущее событие: маршрут в обход препятствий; следующие по очереди - прямо от прошлой точки
-      if (event.started && unit.target) {
-        result.push(toOrder(event.id, [unit.position, ...(unit.path ?? [unit.target])], false))
-        from = unit.target
-      } else {
-        result.push(toOrder(event.id, [from, event.target], event.status === 'waiting'))
-        from = event.target
+      if ((event.type === 'move' || event.type === 'mining') && event.target) {
+        // текущее событие: маршрут в обход препятствий; следующие по очереди - прямо от прошлой точки
+        if (event.started && unit.target) {
+          result.push(toOrder(event.id, [unit.position, ...(unit.path ?? [unit.target])], false))
+          from = unit.target
+        } else {
+          result.push(toOrder(event.id, [from, event.target], event.status === 'waiting'))
+          from = event.target
+        }
       }
     }
   }

@@ -82,11 +82,15 @@ export default {
     // Пауза: нажали - стоим, ещё раз - продолжаем
     togglePause: ({ state, commit, dispatch }) => {
       commit(MUTATIONS.SET_PAUSED, !state.paused)
-      if (state.paused) dispatch('construction/cancel', null, { root: true })
+      if (state.paused) {
+        dispatch('construction/cancel', null, { root: true })
+      }
     },
     // Выбрать режим игры в меню; если такого режима нет, ничего не делаем
     setMode: ({ commit }, mode) => {
-      if (GAME_MODES.some((m) => m.id === mode)) commit(MUTATIONS.SET_MODE, mode)
+      if (GAME_MODES.some((m) => m.id === mode)) {
+        commit(MUTATIONS.SET_MODE, mode)
+      }
     },
     // Цель экономики из меню: ресурс должен быть известен, количество - целое от 1 до 9999
     setEconomyGoal: ({ commit }, { resource, amount }) => {

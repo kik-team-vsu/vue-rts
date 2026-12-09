@@ -22,12 +22,12 @@ export const nearestEnemy = (unit: Unit, units: readonly Unit[]): Unit | null =>
   let enemy: Unit | null = null
   let bestDistance = 0
   for (const other of units) {
-    if (other.group <= 0 || other.group === unit.group) continue
-    const distance = Math.hypot(other.position.x - unit.position.x, other.position.y - unit.position.y)
-    if (distance > AUTO_ATTACK_RANGE) continue
-    if (!enemy || distance < bestDistance) {
-      enemy = other
-      bestDistance = distance
+    if (other.group > 0 && other.group !== unit.group) {
+      const distance = Math.hypot(other.position.x - unit.position.x, other.position.y - unit.position.y)
+      if (distance <= AUTO_ATTACK_RANGE && (!enemy || distance < bestDistance)) {
+        enemy = other
+        bestDistance = distance
+      }
     }
   }
   return enemy
