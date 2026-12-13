@@ -5,6 +5,12 @@ export interface Point {
   y: number
 }
 
+export interface Nation {
+  id: number // совпадает с group у объектов и юнитов
+  name: string
+  color: string
+}
+
 // тип местности; горы непроходимы для всех юнитов
 export type TerrainType = 'land' | 'water' | 'mountain'
 
@@ -57,7 +63,7 @@ export interface BuildingType extends ObjectType {
   cost: ResourceCost // цена постройки здания
 }
 
-export interface UnitType extends ObjectType {
+export interface UnitType extends Omit<ObjectType, 'shape'> {
   speedPxPerSecond: number
   maxHp: number
   strength: number // урон за один удар
@@ -151,6 +157,7 @@ export interface ScenarioEvent {
 export interface Scenario {
   id: string
   name: string
+  nations?: Nation[] // без списка нации определяются по стартовым объектам
   objects: StaticObject[]
   units: Unit[]
   terrain: TerrainZone[] // зоны местности этого сценария в клетках; [] - чистая суша
