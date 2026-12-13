@@ -7,6 +7,7 @@ import camera from './camera'
 import engine from './engine'
 import construction from './construction'
 import stats from './stats'
+import nations from './nations'
 
 export default createStore({
   modules: {
@@ -18,5 +19,6 @@ export default createStore({
     engine,
     construction,
     stats,
+    nations,
   },
 })

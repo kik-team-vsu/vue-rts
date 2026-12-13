@@ -104,6 +104,7 @@ export default {
       const scenario = SCENARIOS.find((s) => s.id === id)
       if (scenario) {
         dispatch('world/load', scenario, { root: true })
+        dispatch('nations/load', scenario, { root: true })
         dispatch('stats/reset', null, { root: true })
         dispatch('selection/clear', null, { root: true })
         dispatch('events/clear', null, { root: true })
