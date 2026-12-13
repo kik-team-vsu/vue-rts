@@ -1,6 +1,7 @@
 // Основные функции для перемещения юнитов
 
 import { UNIT_TYPES } from './config'
+import { snapTo8Directions } from './coords'
 import { isSegmentFree } from './obstacles'
 import { findPath } from './pathfinding'
 import { clampFootprintToMap, unitFootprint } from './spatial'
@@ -75,7 +76,9 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
       unit.position = { ...next }
       // нос смотрит по направлению шага: рисование судов в изометрии поворачивает корпус по этому углу
       if (distance > 0) {
-        unit.facing = Math.atan2(dy, dx)
+        const rawAngle = Math.atan2(dy, dx)
+        const isVessel = UNIT_TYPES[unit.type].shape === 'boat' || UNIT_TYPES[unit.type].shape === 'warship'
+        unit.facing = isVessel ? rawAngle : snapTo8Directions(rawAngle)
       }
       unit.blockedFor = 0
       budget -= step
