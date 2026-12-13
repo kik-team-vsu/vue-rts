@@ -1,4 +1,4 @@
-import { SCENARIOS } from '@/game/scenarios'
+import { SCENARIOS, findScenarioById } from '@/game/scenarios'
 import { DEFAULT_GOAL, DEFAULT_MODE, GAME_MODES, RESOURCE_NAMES, getAliveGroupsByMode, getEconomyWinner } from '@/game/modes'
 
 // Партия: сценарий, режим игры, меню, пауза, время сценария и конец игры.
@@ -101,9 +101,10 @@ export default {
     },
     // Запустить сценарий по id
     loadScenario: ({ commit, dispatch }, id) => {
-      const scenario = SCENARIOS.find((s) => s.id === id)
+      const scenario = findScenarioById(id)
       if (scenario) {
         dispatch('world/load', scenario, { root: true })
+        dispatch('camera/reset', null, { root: true })
         dispatch('stats/reset', null, { root: true })
         dispatch('selection/clear', null, { root: true })
         dispatch('events/clear', null, { root: true })

@@ -1,4 +1,4 @@
-import START_UNITS, {OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
+import START_UNITS, {MAP, OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
 import {snapTo8Directions} from '@/game/coords'
 import {SCENARIOS} from '@/game/scenarios'
 import {advanceUnits, orderUnit} from '@/game/movement'
@@ -130,6 +130,7 @@ export default {
     mutations: {
         // Расстановка и местность сценария
         [MUTATIONS.LOAD]: (state, scenario) => {
+            const cols = scenario.size ?? (MAP.width / MAP.cell)
             state.objects = structuredClone(scenario.objects).map((object) => {
                 const type = OBJECT_TYPES[object.type]
                 return type?.resource && object.amount === undefined
@@ -138,13 +139,15 @@ export default {
             })
             state.units = structuredClone(scenario.units)
             state.nextObjectId = nextId(scenario.objects, scenario.units)
-            state.terrainMap = buildTerrainMap(scenario.terrain)
+            state.terrainMap = buildTerrainMap(scenario.terrain, cols, cols)
             state.production = []
             state.constructions = []
             state.resources = {}
             for (const item of [...state.objects, ...state.units]) {
                 if (item.group > 0 && !(item.group in state.resources)) {
-                    state.resources[item.group] = {...START_RESOURCES}
+                    state.resources[item.group] = scenario.resources?.[item.group]
+                        ? {...START_RESOURCES, ...scenario.resources[item.group]}
+                        : {...START_RESOURCES}
                 }
             }
         },

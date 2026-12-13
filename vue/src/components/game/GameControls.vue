@@ -33,7 +33,13 @@
           class="game-controls__button"
           @mousedown.prevent
           @click="() => startScenario(s.id)">
-        {{ s.name }}
+        {{ s.name }}<template v-if="s.size"> ({{ s.size }}×{{ s.size }})</template>
+      </button>
+      <button
+          class="game-controls__button"
+          @mousedown.prevent
+          @click="() => openEditor()">
+        Открыть редактор карт
       </button>
     </div>
 
@@ -69,14 +75,21 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStore } from 'vuex'
-import { SCENARIOS } from '@/game/scenarios'
+import { useRouter } from 'vue-router'
+import { ROUTES } from '@/router/index.js'
+import { allScenarios } from '@/game/scenarios'
 import GameStats from '@/components/game/GameStats.vue'
 import { GAME_MODES, RESOURCE_NAMES, getModeInfo } from '@/game/modes'
 import type { EconomyGoal, GameMode } from '@/game/modes'
 import type { ResourceType } from '@/game/types'
 
 const store = useStore()
-const scenarios = SCENARIOS
+const router = useRouter()
+const scenarios = allScenarios
+
+const openEditor = () => {
+  router.push({ name: ROUTES.EDITOR })
+}
 const showStats = ref(false)
 const modes = GAME_MODES
 const resourceNames = RESOURCE_NAMES
