@@ -7,7 +7,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { groupColor } from '@/game/config'
+import { useStore } from 'vuex'
 
 // полоска жизней над объектом, рамка - цвет группы
 // offset - на сколько пикселей объект поднимается над точкой привязки (стены + крыша у зданий)
@@ -21,11 +21,12 @@ const props = withDefaults(defineProps<{
 }>(), { offset: 0, width: 36 })
 
 const ratio = computed(() => Math.max(0, Math.min(1, props.hp / props.maxHp)))
+const store = useStore()
 
 const barStyle = computed(() => ({
   top: -props.offset - 14 + 'px',
   width: props.width + 'px',
-  borderColor: groupColor(props.group),
+  borderColor: store.getters['nations/getColor'](props.group),
 }))
 
 const fillStyle = computed(() => {

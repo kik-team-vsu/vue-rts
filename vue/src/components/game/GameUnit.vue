@@ -84,7 +84,7 @@
           <div class="game-unit__stack" />
         </template>
         <template v-else>
-          <div class="game-unit__flag" :style="{ backgroundColor: groupColor(unit.group) }" />
+          <div class="game-unit__flag" :style="{ backgroundColor: nationColor }" />
           <div class="game-unit__mast" />
         </template>
       </div>
@@ -98,7 +98,6 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 import HpBar from './HpBar.vue'
-import { groupColor } from '@/game/config'
 import { depthZIndex, worldToScreen } from '@/game/coords'
 import { overlaps, unitFootprint } from '@/game/spatial'
 import { bridgesOf } from '@/game/terrain'
@@ -114,6 +113,7 @@ const props = defineProps<{
 }>()
 
 const store = useStore()
+const nationColor = computed<string>(() => store.getters['nations/getColor'](props.unit.group))
 
 // Судно на прямоугольнике моста проходит под настилом: z-index 1 ниже слоя мостов
 // (z-index 2 в GameField). Пешие ходят по настилу и остаются выше него
