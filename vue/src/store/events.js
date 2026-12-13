@@ -206,7 +206,7 @@ export default {
 
       // строю остаются только идущие: места в строю не уходят ни атакующим, ни добытчикам
       const attackers = clickedTarget && !isDeposit(clickedTarget)
-        ? units.filter((unit) => clickedTarget.group !== unit.group)
+        ? units.filter((unit) => rootGetters['nations/areEnemies'](unit.group, clickedTarget.group))
         : []
       // месторождение добывают рабочие - у них есть грузоподъёмность
       const miners = isDeposit(clickedObject) ? units.filter((unit) => canMine(unit)) : []
@@ -230,7 +230,7 @@ export default {
       const busy = new Set(state.list.map((e) => e.actorId))
       for (const unit of units) {
         if (!busy.has(unit.id) && canAutoAttack(unit)) {
-          const enemy = nearestEnemy(unit, units)
+          const enemy = nearestEnemy(unit, units, rootGetters['nations/areEnemies'])
           if (enemy) {
             dispatch('create', { type: 'attack', actorId: unit.id, target: { ...enemy.position }, targetId: enemy.id })
           }
@@ -240,22 +240,30 @@ export default {
     // Запустить новые активные события с маршрутом (move, attack и mining): проложить маршрут.
     // Юниты, начавшие движение в одном кадре, не получают одно и то же место назначения (reserved).
     // Остальные события подберёт следующий кадр: цикл зовёт startPending каждый тик
-    startPending: ({ getters, commit, rootGetters }) => {
+    startPending: ({ getters, commit, dispatch, rootGetters }) => {
       const reserved = []
       const pending = getters.getActive.filter((e) =>
         (e.type === 'move' || e.type === 'attack' || e.type === 'mining') && !e.started)
       for (const event of pending.slice(0, ROUTES_PER_TICK)) {
-        commit('world/SET_UNIT_TARGET', {
-          id: event.actorId,
-          target: event.target,
-          targetId: event.targetId,
-          isAttacking: event.type === 'attack',
-          reserved,
-        }, { root: true })
-        commit(MUTATIONS.SET_STARTED, event.id)
         const unit = rootGetters['world/getById'](event.actorId)
-        if (unit?.target) {
-          reserved.push({ ...unitFootprint(unit), position: unit.target })
+        const target = rootGetters['world/getById'](event.targetId)
+        if (event.type === 'attack' && (!unit || !target ||
+            !rootGetters['nations/areEnemies'](unit.group, target.group))) {
+          commit('world/STOP_UNIT', event.actorId, { root: true })
+          commit('world/STOP_ATTACK', event.actorId, { root: true })
+          dispatch('complete', event.id)
+        } else {
+          commit('world/SET_UNIT_TARGET', {
+            id: event.actorId,
+            target: event.target,
+            targetId: event.targetId,
+            isAttacking: event.type === 'attack',
+            reserved,
+          }, { root: true })
+          commit(MUTATIONS.SET_STARTED, event.id)
+          if (unit?.target) {
+            reserved.push({ ...unitFootprint(unit), position: unit.target })
+          }
         }
       }
     },
@@ -268,9 +276,11 @@ export default {
         const isUnitTarget = !!target && target.type in UNIT_TYPES
         // цель-здание: статический объект с hp (деревья и мосты атаковать нельзя)
         const isBuildingTarget = !!target && isAttackableBuilding(target)
-        if (!unit || !(isUnitTarget || isBuildingTarget)) {
+        if (!unit || !(isUnitTarget || isBuildingTarget) ||
+            !rootGetters['nations/areEnemies'](unit.group, target.group)) {
           // Юнит пропал или цель умерла - выходим из режима атаки
           if (unit) {
+            commit('world/STOP_UNIT', unit.id, { root: true })
             commit('world/STOP_ATTACK', unit.id, { root: true })
           }
           dispatch('complete', event.id)
