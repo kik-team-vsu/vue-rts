@@ -47,7 +47,7 @@ export const DIRECTION_STEP = (Math.PI * 2) / DIRECTIONS_COUNT
 export const snapTo8Directions = (angle: number): number =>
     Math.round(angle / DIRECTION_STEP) * DIRECTION_STEP
 
-const DIRECTION_NAMES_8: Record<number, string> = {
+const DIRECTION_NAMES: Record<number, string> = {
   0: 'Юго-восток',
   1: 'Юг',
   2: 'Юго-запад',
@@ -61,5 +61,5 @@ const DIRECTION_NAMES_8: Record<number, string> = {
 // Название направления на экране по мировому углу facing
 export const directionName = (facing: number): string => {
   const index = ((Math.round(facing / DIRECTION_STEP) % DIRECTIONS_COUNT) + DIRECTIONS_COUNT) % DIRECTIONS_COUNT
-  return DIRECTION_NAMES_8[index]
+  return DIRECTION_NAMES[index]
 }
