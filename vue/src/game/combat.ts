@@ -8,10 +8,19 @@ export const CLICK_RADIUS = 20 // радиус поиска юнита под п
 // с какого расстояния юнит без приказов замечает врага и атакует его сам
 export const AUTO_ATTACK_RANGE = 2 * MAP.cell
 
+// Индивидуальная дальность атаки юнита
+export const unitAttackRange = (unit: Unit): number =>
+    UNIT_TYPES[unit.type]?.attackRange ?? ATTACK_RANGE
+
+// Является ли юнит бойцом дальнего боя
+export const isRangedUnit = (unit: Unit): boolean =>
+    UNIT_TYPES[unit.type]?.combatType === 'ranged' || unitAttackRange(unit) > ATTACK_RANGE
+
 // Дальность атаки пары юнитов
 export const attackRange = (unit: Unit, target: Unit): number => {
+  const range = unitAttackRange(unit)
   const contact = (UNIT_TYPES[unit.type].width + UNIT_TYPES[target.type].width) / 2
-  return contact <= ATTACK_RANGE ? ATTACK_RANGE : contact + ATTACK_RANGE
+  return contact <= range ? range : contact + range
 }
 
 // Автоматическая аттака
@@ -21,10 +30,11 @@ export const canAutoAttack = (unit: Unit): boolean => unit.group > 0 && (UNIT_TY
 export const nearestEnemy = (unit: Unit, units: readonly Unit[]): Unit | null => {
   let enemy: Unit | null = null
   let bestDistance = 0
+  const detectRange = Math.max(AUTO_ATTACK_RANGE, unitAttackRange(unit))
   for (const other of units) {
     if (other.group > 0 && other.group !== unit.group) {
       const distance = Math.hypot(other.position.x - unit.position.x, other.position.y - unit.position.y)
-      if (distance <= AUTO_ATTACK_RANGE && (!enemy || distance < bestDistance)) {
+      if (distance <= detectRange && (!enemy || distance < bestDistance)) {
         enemy = other
         bestDistance = distance
       }

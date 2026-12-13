@@ -2,7 +2,7 @@
 <template>
   <div
       class="game-unit"
-      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining }]"
+      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining, 'game-unit--ranged': isRanged }]"
       :style="style"
       @mousedown.left.stop="(event) => pushEmit(event)">
     <!-- плавающие суда стоят прямо в воде: у них нет тени на воде -->
@@ -21,6 +21,9 @@
         </div>
         <div v-else-if="weapon === 'axe'" class="game-unit__axe">
           <div class="game-unit__axe-blade" />
+        </div>
+        <div v-else-if="weapon === 'bow'" class="game-unit__bow">
+          <div class="game-unit__bow-string" />
         </div>
       </div>
       <!-- груз рабочего: узелок цвета ресурса в левой руке, пока рабочий его несёт -->
@@ -155,6 +158,8 @@ const shapeClass = computed(() => (shape.value === 'human' ? null : `game-unit--
 
 // инструмент в руке: молоток у рабочего, топор у воина; без поля рука пустая
 const weapon = computed(() => props.type.weapon)
+
+const isRanged = computed(() => props.type.combatType === 'ranged')
 
 // Полоска жизней у больших кораблей шире, у пехоты остаётся прежней
 const barWidth = computed(() => Math.round(Math.min(84, Math.max(36, props.type.width * 0.6))))
@@ -318,6 +323,28 @@ $leg-step: 25deg;
     background: linear-gradient(to bottom, #e5e7eb, #9ca3af);
   }
 
+  // дуга лука
+  &__bow {
+    position: absolute;
+    left: -2px;
+    bottom: -10px;
+    width: 11px;
+    height: 22px;
+    border: 3px solid #7c4a1e;
+    border-left: none;
+    border-radius: 0 14px 14px 0;
+  }
+
+  // тетива лука
+  &__bow-string {
+    position: absolute;
+    left: 0;
+    top: -1px;
+    width: 1.5px;
+    height: 18px;
+    background: #f3f4f6;
+  }
+
   &__body,
   &__head {
     position: absolute;
@@ -413,6 +440,10 @@ $leg-step: 25deg;
   &--mining > &__arm--right {
     animation: strike var(--strike-period, 1s) ease-in-out infinite;
   }
+  // Стрелок при атаке поднимает лук и целится
+  &--ranged.game-unit--attacking > &__arm--right {
+    animation: shoot var(--strike-period, 1s) ease-in-out infinite;
+  }
 }
 
 // Качка судна на ходу: корпус плавно покачивается
@@ -484,6 +515,21 @@ $leg-step: 25deg;
   100% {
     transform: translateX(14px) scale(1.8);
     opacity: 0;
+  }
+}
+
+@keyframes shoot {
+  0%,
+  100% {
+    transform: rotate(-70deg);
+  }
+
+  45% {
+    transform: rotate(-85deg);
+  }
+
+  55% {
+    transform: rotate(-60deg);
   }
 }
 </style>
