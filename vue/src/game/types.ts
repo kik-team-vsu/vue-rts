@@ -57,16 +57,20 @@ export interface BuildingType extends ObjectType {
   cost: ResourceCost // цена постройки здания
 }
 
-export interface UnitType extends ObjectType {
+export type CombatType = 'melee' | 'ranged'
+
+export interface UnitType extends Omit<ObjectType, 'shape'> {
   speedPxPerSecond: number
   maxHp: number
   strength: number // урон за один удар
   attackSpeed: number // ударов в секунду
+  attackRange?: number // дальность атаки в пикселях
+  combatType?: CombatType // ближник или дальник
   buildSeconds: number // сколько секунд здание создаёт юнита этого типа
   maxPerGroup: number // максимум живых юнитов этого типа у одной группы: спавн останавливается
   terrain?: TerrainType | 'both' // где юнит может ходить, по умолчанию 'both' - везде
   shape?: 'human' | 'boat' | 'warship' // как рисовать юнит, по умолчанию 'human' - человечек
-  weapon?: 'axe' | 'hammer' // инструмент в руке человечка. Если не задан, то рука пустая
+  weapon?: 'axe' | 'hammer' | 'bow' // инструмент в руке человечка. Если не задан, то рука пустая
   footprint?: number // сторона квадрата столкновений; по умолчанию width (у длинных кораблей уже спрайта)
   carryCapacity?: number // грузоподъёмность: сколько единиц ресурса несёт юнит. Без поля юнит не добывает
   cost: ResourceCost // цена создания юнита
