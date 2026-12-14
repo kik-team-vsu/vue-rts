@@ -5,6 +5,12 @@ export interface Point {
   y: number
 }
 
+export interface Nation {
+  id: number // совпадает с group у объектов и юнитов
+  name: string
+  color: string
+}
+
 // тип местности; горы непроходимы для всех юнитов
 export type TerrainType = 'land' | 'water' | 'mountain'
 
@@ -155,6 +161,7 @@ export interface ScenarioEvent {
 export interface Scenario {
   id: string
   name: string
+  nations?: Nation[] // без списка нации определяются по стартовым объектам
   objects: StaticObject[]
   units: Unit[]
   terrain: TerrainZone[] // зоны местности этого сценария в клетках; [] - чистая суша

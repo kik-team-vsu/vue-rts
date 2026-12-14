@@ -1,6 +1,7 @@
 import START_UNITS, {OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
 import {snapTo8Directions} from '@/game/coords'
 import {SCENARIOS} from '@/game/scenarios'
+import {getScenarioNations} from '@/game/nations'
 import {advanceUnits, orderUnit} from '@/game/movement'
 import {getBuildingError, getBuildingType} from '@/game/building'
 import {bridgesOf, buildTerrainMap, isFootprintTerrainPassable} from '@/game/terrain'
@@ -142,10 +143,8 @@ export default {
             state.production = []
             state.constructions = []
             state.resources = {}
-            for (const item of [...state.objects, ...state.units]) {
-                if (item.group > 0 && !(item.group in state.resources)) {
-                    state.resources[item.group] = {...START_RESOURCES}
-                }
+            for (const nation of getScenarioNations(scenario)) {
+                state.resources[nation.id] = {...START_RESOURCES}
             }
         },
         // Повторная проверка при добавлении: после превью место мог занять юнит
@@ -303,6 +302,9 @@ export default {
         // Возвращает true при добавлении и false при отказе (для спавна и стройки)
         addObject: ({state, commit, rootState, rootGetters}, payload) => {
             if (!isActive(rootState, rootGetters) || !payload || !canAddObject(state, payload)) {
+              return false
+            }
+            if (payload.object.group > 0 && !rootGetters['nations/getById'](payload.object.group)) {
               return false
             }
             commit(MUTATIONS.ADD_OBJECT, payload)

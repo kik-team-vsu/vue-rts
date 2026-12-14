@@ -56,7 +56,7 @@
 
       <div v-if="isGameOver" class="game-controls__banner game-controls__banner--menu">
         <div>Игра окончена</div>
-        <div v-if="winner">Победила группа {{ winner }}</div>
+        <div v-if="winner">Победила нация: {{ winnerName }}</div>
         <div v-else>{{ modeInfo.drawText }}</div>
         <GameStats />
         <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Начать заново</button>
@@ -92,6 +92,7 @@ const modeLabel = computed(() => mode.value === 'economy'
   ? `${modeInfo.value.name} (${RESOURCE_NAMES[goal.value.resource]} ${goal.value.amount})`
   : modeInfo.value.name)
 const winner = computed<number | null>(() => store.getters['game/getWinner'])
+const winnerName = computed<string>(() => winner.value === null ? '' : store.getters['nations/getName'](winner.value))
 
 const togglePause = () => {
   store.dispatch('game/togglePause')

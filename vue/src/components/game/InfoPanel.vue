@@ -23,7 +23,7 @@
         <div>Размер: {{ buildingType.size }}×{{ buildingType.size }}</div>
         <!-- склад хранит запас ресурсов своей группы -->
         <template v-if="buildingType.storage">
-          <div>Запас группы:</div>
+          <div>Запас нации:</div>
           <div v-for="(name, resource) in RESOURCE_NAMES" :key="resource">{{ name }}: {{ stock[resource] }}</div>
         </template>
       </template>
@@ -151,8 +151,8 @@ const stock = computed(() => {
 })
 
 const groupName = computed(() => {
-  if (selected.value && selected.value.group > 0) {
-    return 'Группа: ' + selected.value.group
+  if (selected.value) {
+    return store.getters['nations/getName'](selected.value.group)
   }
   return 'Нейтральный'
 })
