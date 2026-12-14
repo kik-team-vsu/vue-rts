@@ -41,6 +41,8 @@ export const OBJECT_TYPES: Record<string, ObjectType | BuildingType> = {
   ore: { name: 'Руда', width: cells(1.5), height: cells(1.5), color: '#64748b', resource: 'ore', resourceAmount: 80, shape: 'rocks' },
   gold: { name: 'Золото', width: cells(1.5), height: cells(1.5), color: '#a8a29e', resource: 'gold', resourceAmount: 60, shape: 'rocks' },
   warehouse: { name: 'Склад', width: cells(2), height: cells(2), color: '#713f12', wallHeight: 55, roofHeight: 30, roofColor: '#57534e', roofType: 'pyramid', size: 2, maxHp: 250, maxPerGroup: 2, buildSeconds: 8, storage: true, cost: { wood: 40, stone: 20 } },
+  // рынок: обмен ресурсов группы с комиссией (game/market.ts)
+  market: { name: 'Рынок', width: cells(2), height: cells(2), color: '#b45309', wallHeight: 35, roofHeight: 35, roofColor: '#facc15', roofType: 'pyramid', size: 2, maxHp: 220, maxPerGroup: 1, buildSeconds: 7, market: true, cost: { wood: 60, stone: 30 } },
 }
 
 // cost - цена создания юнита

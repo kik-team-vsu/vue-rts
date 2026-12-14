@@ -4,6 +4,7 @@ import {advanceUnits, orderUnit} from '@/game/movement'
 import {getBuildingError, getBuildingType} from '@/game/building'
 import {bridgesOf, buildTerrainMap, isFootprintTerrainPassable} from '@/game/terrain'
 import {canAfford, mine, spend} from '@/game/mining'
+import {exchangeQuote, isMarket, isResourceType} from '@/game/market'
 import {findNearestFreePosition, isAreaFree, staticFootprint, unitFootprint} from '@/game/spatial'
 
 // Хранилище всех элементов карты: статичные объекты (здания, деревья), юниты и зоны местности.
@@ -23,6 +24,7 @@ const MUTATIONS = {
     MINE_RESOURCE: 'MINE_RESOURCE',
     STORE_CARGO: 'STORE_CARGO',
     SPEND_RESOURCES: 'SPEND_RESOURCES',
+    EXCHANGE_RESOURCES: 'EXCHANGE_RESOURCES',
     START_PRODUCTION: 'START_PRODUCTION',
     TICK_PRODUCTION: 'TICK_PRODUCTION',
     REMOVE_PRODUCTION: 'REMOVE_PRODUCTION',
@@ -250,6 +252,15 @@ export default {
                 spend(stock, cost)
             }
         },
+        // Сделка на рынке: группа отдаёт give единиц from и получает receive единиц to
+        [MUTATIONS.EXCHANGE_RESOURCES]: (state, {group, from, to, give, receive}) => {
+            const stock = state.resources[group]
+            if (!stock || stock[from] < give) {
+              return
+            }
+            stock[from] -= give
+            stock[to] += receive
+        },
         // Здание начинает создавать юнита; одно задание на здание
         [MUTATIONS.START_PRODUCTION]: (state, job) => {
             if (state.production.some((item) => item.buildingId === job.buildingId)) {
@@ -330,6 +341,25 @@ export default {
                 duration: UNIT_TYPES[unitType].buildSeconds,
             })
             commit(MUTATIONS.SPEND_RESOURCES, {group: building.group, cost})
+            return true
+        },
+        // Обмен на рынке: группа рынка отдаёт amount единиц from и получает to по курсу с комиссией
+        // (exchangeQuote в game/market.ts). Рынок должен быть достроен, ресурса from - хватать.
+        // Возвращает true, если сделка состоялась
+        exchangeResources: ({state, commit, getters, rootState, rootGetters}, {marketId, from, to, amount} = {}) => {
+            if (!isActive(rootState, rootGetters) || !isResourceType(from) || !isResourceType(to)) {
+                return false
+            }
+            const market = state.objects.find((o) => o.id === marketId)
+            if (!isMarket(market) || market.group <= 0 || getters.getConstructionByObject(market.id)) {
+                return false
+            }
+            const stock = state.resources[market.group]
+            const quote = exchangeQuote(from, to, amount)
+            if (!stock || quote.receive <= 0 || stock[from] < quote.give) {
+                return false
+            }
+            commit(MUTATIONS.EXCHANGE_RESOURCES, {group: market.group, from, to, give: quote.give, receive: quote.receive})
             return true
         },
         // Производство (каждый кадр из engine/tick): время заданий идёт вперёд,

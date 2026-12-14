@@ -168,6 +168,19 @@ const faces = computed(() => {
     }
   }
 
+  // рынок: полосатые торговые навесы по стенам
+  &--market &__wall {
+    background-image:
+      linear-gradient($wall-shade, $wall-shade),
+      repeating-linear-gradient(90deg, #fef3c7 0 10px, #dc2626 10px 20px);
+  }
+
+  &--market &__wall--right {
+    background-image:
+      linear-gradient($wall-shade-dark, $wall-shade-dark),
+      repeating-linear-gradient(90deg, #fef3c7 0 10px, #dc2626 10px 20px);
+  }
+
   // настил моста: доски на всю площадь верха
   &--bridge,
   &--bridge-vertical {

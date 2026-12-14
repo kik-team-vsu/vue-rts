@@ -20,8 +20,9 @@
       <template v-else-if="buildingType">
         <div>Жизни: {{ selected.hp }} / {{ buildingType.maxHp }}</div>
         <div>Размер: {{ buildingType.size }}×{{ buildingType.size }}</div>
-        <!-- склад хранит запас ресурсов своей группы -->
-        <template v-if="buildingType.storage">
+        <div v-if="buildingType.market">Обмен ресурсов, комиссия {{ marketFee }}%</div>
+        <!-- склад хранит запас ресурсов своей группы, рынок торгует из него же -->
+        <template v-if="buildingType.storage || buildingType.market">
           <div>Запас группы:</div>
           <div v-for="(name, resource) in RESOURCE_NAMES" :key="resource">{{ name }}: {{ stock[resource] }}</div>
         </template>
@@ -55,6 +56,7 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
+import { MARKET_FEE } from '@/game/market'
 import type { GameEvent, StaticObject, Unit } from '@/game/types'
 
 const store = useStore()
@@ -139,8 +141,12 @@ const unitCargo = computed(() => {
 // запас ресурсов группы выбранного склада: рабочие группы сдали его на склад
 const stock = computed(() => {
   const group = selected.value?.group
-  return buildingType.value?.storage && group ? store.getters['world/getResources'](group) : {}
+  return (buildingType.value?.storage || buildingType.value?.market) && group
+    ? store.getters['world/getResources'](group)
+    : {}
 })
+
+const marketFee = Math.round(MARKET_FEE * 100)
 
 const groupName = computed(() => {
   if (selected.value && selected.value.group > 0) {
