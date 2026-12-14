@@ -40,6 +40,16 @@
     <template v-else>
       <div class="game-controls__bar">
         <span class="game-controls__mode">Режим: {{ modeLabel }}</span>
+        <!-- туман войны: чьими глазами смотрим на карту, либо вся карта открыта -->
+        <select
+            class="game-controls__field"
+            aria-label="Туман войны"
+            :value="fogValue"
+            @mousedown.stop
+            @change="(e) => changeFog(e)">
+          <option v-for="group in fogGroups" :key="group" :value="group">Туман: группа {{ group }}</option>
+          <option value="off">Туман: выключен</option>
+        </select>
         <button class="game-controls__button" @mousedown.prevent @click="() => showStats = !showStats">Статистика</button>
         <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => togglePause()">
           {{ paused ? 'Продолжить' : 'Пауза' }}
@@ -72,6 +82,7 @@ import { useStore } from 'vuex'
 import { SCENARIOS } from '@/game/scenarios'
 import GameStats from '@/components/game/GameStats.vue'
 import { GAME_MODES, RESOURCE_NAMES, getModeInfo } from '@/game/modes'
+import { GROUP_PALETTE } from '@/game/config'
 import type { EconomyGoal, GameMode } from '@/game/modes'
 import type { ResourceType } from '@/game/types'
 
@@ -95,6 +106,19 @@ const winner = computed<number | null>(() => store.getters['game/getWinner'])
 
 const togglePause = () => {
   store.dispatch('game/togglePause')
+}
+
+// Туман войны: группа, чьими глазами видна карта, или 'off' - вся карта открыта
+const fogGroups = GROUP_PALETTE.map((_, index) => index + 1)
+const fogValue = computed(() => store.getters['fog/isEnabled'] ? String(store.getters['fog/getViewer']) : 'off')
+const changeFog = (e: Event) => {
+  const value = (e.target as HTMLSelectElement).value
+  if (value === 'off') {
+    store.dispatch('fog/setEnabled', false)
+    return
+  }
+  store.dispatch('fog/setEnabled', true)
+  store.dispatch('fog/setViewer', Number(value))
 }
 
 const setMode = (id: GameMode) => {

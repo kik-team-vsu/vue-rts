@@ -198,10 +198,14 @@ export default {
       }
       const objects = rootGetters['world/getObjects']
       const isTarget = (object) => isAttackableBuilding(object) || isDeposit(object)
-      const clickedUnit = rootGetters['world/getUnits'].find((u) =>
+      // в тумане войны целью может быть только то, что игрок видит или помнит
+      const isUnitVisible = rootGetters['fog/isUnitVisible']
+      const isObjectKnown = rootGetters['fog/isObjectKnown']
+      const clickedUnit = rootGetters['world/getUnits'].find((u) => isUnitVisible(u) &&
         Math.abs(u.position.x - point.x) < CLICK_RADIUS && Math.abs(u.position.y - point.y) < CLICK_RADIUS)
       const clickedObject = clickedUnit ? null
-        : objects.find((o) => o.id === objectId && isDeposit(o)) ?? objects.find((o) => isTarget(o) && isInsideFootprint(o, point))
+        : objects.find((o) => o.id === objectId && isDeposit(o) && isObjectKnown(o)) ??
+          objects.find((o) => isTarget(o) && isObjectKnown(o) && isInsideFootprint(o, point))
       const clickedTarget = clickedUnit ?? clickedObject
 
       // строю остаются только идущие: места в строю не уходят ни атакующим, ни добытчикам

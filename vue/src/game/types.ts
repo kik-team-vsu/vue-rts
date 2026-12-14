@@ -110,6 +110,13 @@ export interface StaticObject extends GameObject {
   amount?: number // оставшийся запас ресурса месторождения
 }
 
+// Объект на карте глазами группы (туман войны): fogged - сейчас его не видно,
+// показан запомненный снимок; constructing - каким его запомнили (недостроенным или нет)
+export interface DisplayObject extends StaticObject {
+  fogged?: boolean
+  constructing?: boolean
+}
+
 // Движущийся объект (юнит)
 export interface Unit extends GameObject {
   type: string // из UNIT_TYPES

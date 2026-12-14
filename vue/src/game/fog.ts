@@ -4,7 +4,7 @@
 
 import { MAP, OBJECT_TYPES, UNIT_TYPES } from './config'
 import type { Footprint } from './spatial'
-import type { Point, StaticObject, Unit } from './types'
+import type { DisplayObject, Point, StaticObject, Unit } from './types'
 
 export const FOG_COLS = MAP.width / MAP.cell
 export const FOG_ROWS = MAP.height / MAP.cell
@@ -102,6 +102,56 @@ const someCell = (grid: FogGrid, area: Footprint, flag: number): boolean => {
 
 // Объект на основании area виден, если видна хотя бы одна секция под ним
 export const isAreaVisible = (grid: FogGrid, area: Footprint): boolean => someCell(grid, area, FOG_VISIBLE)
+
+// Участок полностью разведан: ни одной закрытой секции под ним (для строительства)
+export const isAreaExplored = (grid: FogGrid, area: Footprint): boolean => {
+  const range = cellRange(area)
+  if (!range) {
+    return false
+  }
+  for (let row = range.minRow; row <= range.maxRow; row++) {
+    for (let col = range.minCol; col <= range.maxCol; col++) {
+      if (!(grid[row * FOG_COLS + col] & FOG_EXPLORED)) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+// Снимок объекта, каким группа его увидела: здание помнится, даже когда юниты ушли.
+// Прежний снимок возвращаем как есть, если ничего не изменилось - меньше перерисовок
+export const snapshotObject = (object: StaticObject, constructing: boolean, previous?: DisplayObject): DisplayObject => {
+  if (previous && previous.hp === object.hp && previous.amount === object.amount &&
+    previous.constructing === constructing && previous.group === object.group && previous.type === object.type) {
+    return previous
+  }
+  return { ...object, position: { ...object.position }, fogged: true, constructing }
+}
+
+// Память группы о статичных объектах: видимые сейчас обновляются, а запомненные, место которых
+// снова видно, но объекта там уже нет (разрушен или исчерпан), забываются.
+// Объект, построенный вне обзора, в память не попадает, пока его явно не увидят
+export const updateMemory = (
+  memory: Map<number, DisplayObject>,
+  grid: FogGrid,
+  objects: readonly StaticObject[],
+  footprint: (object: StaticObject) => Footprint,
+  isConstructing: (object: StaticObject) => boolean,
+): void => {
+  const seen = new Set<number>()
+  for (const object of objects) {
+    if (isAreaVisible(grid, footprint(object))) {
+      memory.set(object.id, snapshotObject(object, isConstructing(object), memory.get(object.id)))
+      seen.add(object.id)
+    }
+  }
+  for (const [id, snapshot] of memory) {
+    if (!seen.has(id) && isAreaVisible(grid, footprint(snapshot))) {
+      memory.delete(id)
+    }
+  }
+}
 
 // Цвет тумана: закрытая карта непроглядна, разведанная без обзора - затемнена
 const FOG_RGB = [10, 10, 12]

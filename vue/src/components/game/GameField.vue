@@ -27,7 +27,9 @@
               :object="o"
               :type="OBJECT_TYPES[o.type]"
               :selected="selectedIds.includes(o.id) || minedIds.has(o.id)"
-              @select="select(o.id)"/>
+              :fogged="!!o.fogged"
+              :remembered-constructing="!!o.constructing"
+              @select="selectObject(o)"/>
         </TransitionGroup>
       </div>
 
@@ -41,7 +43,9 @@
               :object="o"
               :type="OBJECT_TYPES[o.type]"
               :selected="selectedIds.includes(o.id)"
-              @select="select(o.id)"/>
+              :fogged="!!o.fogged"
+              :remembered-constructing="!!o.constructing"
+              @select="selectObject(o)"/>
         </TransitionGroup>
       </div>
 
@@ -101,7 +105,7 @@ import { CAMERA, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import { lineStyle, screenToWorld, worldToScreen } from '@/game/coords'
 import { unitIdsInsideBox } from '@/game/spatial'
 import type { ScreenBox } from '@/game/spatial'
-import type { BuildingType, GameEvent, Point, StaticObject, Unit } from '@/game/types'
+import type { BuildingType, DisplayObject, GameEvent, Point, Unit } from '@/game/types'
 
 // Рамка считается рамкой, только если мышь заметно сдвинули, иначе это обычный клик
 const MIN_SELECTION_PX = 5
@@ -117,11 +121,12 @@ let dragLast: Point = { x: 0, y: 0 }
 // Объекты и юниты передаются пропсами: уничтоженный объект ещё проигрывает анимацию destroy со своими последними данными
 const store = useStore()
 // Объекты по слоям: мосты рисуются своим слоем выше судов под настилом (см. screen-view__layer--bridges).
-// Туман войны (стор fog): рисуются свои объекты и чужие в обзоре группы
-const displayObjects = computed<StaticObject[]>(() => store.getters['fog/getDisplayObjects'])
-const staticObjects = computed<StaticObject[]>(() =>
+// Туман войны (стор fog): видимые объекты - живые, остальные - запомненные снимки с флагом fogged,
+// неразведанные не рисуются вовсе
+const displayObjects = computed<DisplayObject[]>(() => store.getters['fog/getDisplayObjects'])
+const staticObjects = computed<DisplayObject[]>(() =>
     displayObjects.value.filter((o) => !OBJECT_TYPES[o.type]?.passable))
-const bridges = computed<StaticObject[]>(() =>
+const bridges = computed<DisplayObject[]>(() =>
     displayObjects.value.filter((o) => OBJECT_TYPES[o.type]?.passable))
 // Юниты рисуются все, но чужие вне обзора скрыты (hidden): иначе уход в туман
 // проигрывал бы анимацию уничтожения
@@ -321,6 +326,13 @@ const onKeyDown = (e: KeyboardEvent) => {
 
 const select = (id: number | null) => {
   store.dispatch('selection/select', id)
+}
+
+// Запомненное в тумане здание выбрать нельзя: его настоящее состояние игроку неизвестно
+const selectObject = (object: DisplayObject) => {
+  if (!object.fogged) {
+    select(object.id)
+  }
 }
 
 const selectUnit = (id: number, additive: boolean) => {
