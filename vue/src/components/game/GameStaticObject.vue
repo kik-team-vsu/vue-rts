@@ -49,10 +49,6 @@ import RockMound from './parts/RockMound.vue'
 import { depthZIndex, ISO_SCALE, worldToScreen } from '@/game/coords'
 import type { BuildingType, ObjectType, ProductionJob, StaticObject } from '@/game/types'
 
-// статичный объект на карте (здание, дерево): объёмная коробка с точкой привязки в центре основания
-// Компонент только рисует: данные объекта приходят из стора world через GameField и не меняются здесь
-// fogged - объект в тумане войны: рисуем запомненный снимок без живых полосок производства и стройки,
-// rememberedConstructing - недостроенным ли его запомнили
 const props = withDefaults(defineProps<{
   object: StaticObject
   type: ObjectType | BuildingType
@@ -63,10 +59,9 @@ const props = withDefaults(defineProps<{
 
 const store = useStore()
 
-// модификатор типа на корне: у мостов настил, у месторождождений - вкрапления руды и золота на камнях
 const typeClass = computed(() => `game-static-object--${props.object.type}`)
 
-// что здание создаёт сейчас: полоска производства над полоской жизней
+// процесс производств
 const production = computed<ProductionJob | null>(() =>
   props.fogged ? null : store.getters['world/getProductionByBuilding'](props.object.id))
 
@@ -75,7 +70,6 @@ const construction = computed(() =>
   props.fogged ? null : store.getters['world/getConstructionByObject'](props.object.id))
 const isConstructing = computed(() => (props.fogged ? props.rememberedConstructing : construction.value !== null))
 
-// событие для родителя (GameField): если на объект кликнули, его надо выбрать
 const emit = defineEmits<{ select: [] }>()
 const pushEmit = () => emit('select')
 
@@ -175,7 +169,6 @@ const faces = computed(() => {
     }
   }
 
-  // объект в тумане войны: запомненный снимок, приглушённый, как и земля под ним
   &--fogged {
     filter: brightness(0.55) saturate(0.6);
   }

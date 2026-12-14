@@ -40,7 +40,7 @@
     <template v-else>
       <div class="game-controls__bar">
         <span class="game-controls__mode">Режим: {{ modeLabel }}</span>
-        <!-- туман войны: чьими глазами смотрим на карту, либо вся карта открыта -->
+        <!-- туман войны -->
         <select
             class="game-controls__field"
             aria-label="Туман войны"
@@ -118,7 +118,7 @@ const togglePause = () => {
   store.dispatch('game/togglePause')
 }
 
-// Туман войны: группа, чьими глазами видна карта, или 'off' - вся карта открыта
+// Туман войны
 const fogGroups = GROUP_PALETTE.map((_, index) => index + 1)
 const fogValue = computed(() => store.getters['fog/isEnabled'] ? String(store.getters['fog/getViewer']) : 'off')
 const changeFog = (e: Event) => {

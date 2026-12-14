@@ -35,11 +35,9 @@ export default {
     },
   },
   actions: {
-    // сдвиг на заданное число пикселей (перетаскивание колёсиком)
     moveBy: ({ state, commit }, delta) => {
       commit(MUTATIONS.SET_POSITION, clampCamera({ x: state.x + delta.x, y: state.y + delta.y }))
     },
-    // поставить камеру так, чтобы точка мира была в центре экрана
     centerOn: ({ commit }, worldPoint) => {
       commit(MUTATIONS.SET_POSITION, clampCamera(worldToScreen(worldPoint)))
     },

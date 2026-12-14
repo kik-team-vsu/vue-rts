@@ -1,6 +1,4 @@
-// Туман войны: карта разбита на секции MAP.cell × MAP.cell (те же клетки, что у местности).
-// У каждой группы своя сетка флагов: EXPLORED - секцию хоть раз видели (карта остаётся в памяти),
-// VISIBLE - секцию прямо сейчас видит юнит или здание группы. В начале сценария всё закрыто (0)
+// Туман войны
 
 import { MAP, OBJECT_TYPES, UNIT_TYPES } from './config'
 import type { Footprint } from './spatial'
@@ -14,13 +12,11 @@ export const FOG_VISIBLE = 2
 
 export type FogGrid = Uint8Array
 
-// Обзор, если в типе он не задан: у юнитов и зданий групп; нейтральные объекты не видят
 export const DEFAULT_UNIT_VISION = 4 * MAP.cell
 export const DEFAULT_BUILDING_VISION = 4 * MAP.cell
 
 export const createFogGrid = (): FogGrid => new Uint8Array(FOG_COLS * FOG_ROWS)
 
-// Радиус обзора объекта или юнита (в мировых пикселях от центра); 0 - объект ничего не открывает
 export const visionOf = (item: StaticObject | Unit): number => {
   if (item.group <= 0) {
     return 0
@@ -32,14 +28,12 @@ export const visionOf = (item: StaticObject | Unit): number => {
   return type ? type.vision ?? DEFAULT_BUILDING_VISION : 0
 }
 
-// Новый кадр: всё, что было видно, становится просто разведанным
 export const clearVisible = (grid: FogGrid): void => {
   for (let i = 0; i < grid.length; i++) {
     grid[i] &= ~FOG_VISIBLE
   }
 }
 
-// Открыть круг обзора: секция видна, если её центр внутри круга
 export const revealCircle = (grid: FogGrid, center: Point, radius: number): void => {
   if (!(radius > 0) || !Number.isFinite(center.x) || !Number.isFinite(center.y)) {
     return
@@ -60,7 +54,6 @@ export const revealCircle = (grid: FogGrid, center: Point, radius: number): void
       }
     }
   }
-  // секция, в которой стоит сам объект, видна всегда, даже при крошечном радиусе
   const col = Math.floor(col0)
   const row = Math.floor(row0)
   if (col >= 0 && col < FOG_COLS && row >= 0 && row < FOG_ROWS) {
@@ -68,7 +61,6 @@ export const revealCircle = (grid: FogGrid, center: Point, radius: number): void
   }
 }
 
-// Пересчитать видимость сетки группы по её юнитам и зданиям
 export const updateFogGrid = (grid: FogGrid, sources: readonly (StaticObject | Unit)[]): void => {
   clearVisible(grid)
   for (const item of sources) {
@@ -76,7 +68,6 @@ export const updateFogGrid = (grid: FogGrid, sources: readonly (StaticObject | U
   }
 }
 
-// Диапазон секций под основанием (обрезан по карте); null - основание вне карты
 const cellRange = (area: Footprint) => {
   const minCol = Math.max(0, Math.floor((area.position.x - area.halfWidth + MAP.width / 2) / MAP.cell))
   const maxCol = Math.min(FOG_COLS - 1, Math.ceil((area.position.x + area.halfWidth + MAP.width / 2) / MAP.cell) - 1)
@@ -100,10 +91,8 @@ const someCell = (grid: FogGrid, area: Footprint, flag: number): boolean => {
   return false
 }
 
-// Объект на основании area виден, если видна хотя бы одна секция под ним
 export const isAreaVisible = (grid: FogGrid, area: Footprint): boolean => someCell(grid, area, FOG_VISIBLE)
 
-// Участок полностью разведан: ни одной закрытой секции под ним (для строительства)
 export const isAreaExplored = (grid: FogGrid, area: Footprint): boolean => {
   const range = cellRange(area)
   if (!range) {
@@ -119,8 +108,6 @@ export const isAreaExplored = (grid: FogGrid, area: Footprint): boolean => {
   return true
 }
 
-// Снимок объекта, каким группа его увидела: здание помнится, даже когда юниты ушли.
-// Прежний снимок возвращаем как есть, если ничего не изменилось - меньше перерисовок
 export const snapshotObject = (object: StaticObject, constructing: boolean, previous?: DisplayObject): DisplayObject => {
   if (previous && previous.hp === object.hp && previous.amount === object.amount &&
     previous.constructing === constructing && previous.group === object.group && previous.type === object.type) {
@@ -129,9 +116,6 @@ export const snapshotObject = (object: StaticObject, constructing: boolean, prev
   return { ...object, position: { ...object.position }, fogged: true, constructing }
 }
 
-// Память группы о статичных объектах: видимые сейчас обновляются, а запомненные, место которых
-// снова видно, но объекта там уже нет (разрушен или исчерпан), забываются.
-// Объект, построенный вне обзора, в память не попадает, пока его явно не увидят
 export const updateMemory = (
   memory: Map<number, DisplayObject>,
   grid: FogGrid,
@@ -153,12 +137,11 @@ export const updateMemory = (
   }
 }
 
-// Цвет тумана: закрытая карта непроглядна, разведанная без обзора - затемнена
+
 const FOG_RGB = [10, 10, 12]
 const ALPHA_HIDDEN = 255
 const ALPHA_EXPLORED = 150
 
-// Заполнить пиксели картинки FOG_COLS × FOG_ROWS (RGBA) по сетке; без сетки всё закрыто
 export const paintFogImage = (grid: FogGrid | null, pixels: Uint8ClampedArray): void => {
   for (let i = 0; i < FOG_COLS * FOG_ROWS; i++) {
     const flags = grid ? grid[i] : 0

@@ -117,7 +117,6 @@ export interface StaticObject extends GameObject {
 }
 
 // Объект на карте глазами группы (туман войны): fogged - сейчас его не видно,
-// показан запомненный снимок; constructing - каким его запомнили (недостроенным или нет)
 export interface DisplayObject extends StaticObject {
   fogged?: boolean
   constructing?: boolean
@@ -127,9 +126,7 @@ export interface DisplayObject extends StaticObject {
 export interface Unit extends GameObject {
   type: string // из UNIT_TYPES
   hp: number
-  // Маршрут, проложенный событием move (стор events): куда юнит идёт сейчас, null у стоящего.
-  // Сам приказ хранится в событии, здесь только состояние движения
-  target: Point | null
+  target: Point | null // Маршрут, проложенный событием move (стор events): куда юнит идёт сейчас, null у стоящего.
   path?: Point[] | null // точки пути в обход препятствий, последняя совпадает с target
   blockedFor?: number // время ожидания до повторного поиска пути, секунды
   targetId?: number | null // цель атаки (id юнита или здания), null - обычное движение

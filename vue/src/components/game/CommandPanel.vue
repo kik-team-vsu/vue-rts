@@ -130,7 +130,6 @@ const isBuildingAtLimit = (typeId: string) => {
 const selectedUnits = computed(() => store.getters['selection/getSelectedUnits'])
 const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
 
-// Выбран рынок: под панелью строительства появляется торговля
 const selectedMarket = computed<StaticObject | null>(() => {
   const building = selected.value
   return building && !('target' in building) && isMarket(building) ? building : null

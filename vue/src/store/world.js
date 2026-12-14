@@ -261,7 +261,7 @@ export default {
                 spend(stock, cost)
             }
         },
-        // Сделка на рынке: группа отдаёт give единиц from и получает receive единиц to
+        // Обмен ресурсов на рынке
         [MUTATIONS.EXCHANGE_RESOURCES]: (state, {group, from, to, give, receive}) => {
             const stock = state.resources[group]
             if (!stock || stock[from] < give) {
@@ -355,9 +355,7 @@ export default {
             commit(MUTATIONS.SPEND_RESOURCES, {group: building.group, cost})
             return true
         },
-        // Обмен на рынке: группа рынка отдаёт amount единиц from и получает to по курсу с комиссией
-        // (exchangeQuote в game/market.ts). Рынок должен быть достроен, ресурса from - хватать.
-        // Возвращает true, если сделка состоялась
+        // Обмен ресурсов на рынке
         exchangeResources: ({state, commit, getters, rootState, rootGetters}, {marketId, from, to, amount} = {}) => {
             if (!isActive(rootState, rootGetters) || !isResourceType(from) || !isResourceType(to)) {
                 return false

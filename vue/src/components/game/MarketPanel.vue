@@ -1,4 +1,4 @@
-<!-- Панель рынка: обмен ресурсов группы рынка с комиссией -->
+<!-- Рынок: обмен ресурсов группы рынка с комиссией -->
 <template>
   <div class="market-panel">
     <div class="market-panel__title">Рынок · комиссия {{ feePercent }}%</div>
@@ -63,7 +63,6 @@ import { MARKET_FEE, MARKET_LOTS, MARKET_RESOURCES, exchangeQuote } from '@/game
 import { emptyStock } from '@/game/mining'
 import type { ResourceType, StaticObject } from '@/game/types'
 
-// Панель только показывает курс и отправляет сделку в стор (world/exchangeResources)
 const props = defineProps<{
   market: StaticObject
 }>()
@@ -85,7 +84,6 @@ const from = ref<ResourceType>('wood')
 const to = ref<ResourceType>('stone')
 const amount = ref<number>(MARKET_LOTS[0])
 
-// отдать и получить один и тот же ресурс нельзя: меняем «получить» на другой
 const chooseFrom = (resource: ResourceType) => {
   from.value = resource
   if (to.value === resource) {

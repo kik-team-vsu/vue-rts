@@ -1,4 +1,4 @@
-<!-- Слой тумана войны над землёй: одна секция карты - один пиксель холста -->
+<!-- Слой тумана войны над землёй -->
 <template>
   <canvas
       v-show="active"
@@ -16,9 +16,6 @@ import { MAP } from '@/game/config'
 import { FOG_COLS, FOG_ROWS, paintFogImage } from '@/game/fog'
 import type { FogGrid } from '@/game/fog'
 
-// Холст FOG_COLS × FOG_ROWS растянут на всю карту и положен ромбом, как земля.
-// Браузер сглаживает растянутые пиксели - у края обзора туман мягко рассеивается.
-// Компонент только рисует сетку группы viewer из стора fog
 const store = useStore()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const active = computed<boolean>(() => store.getters['fog/isActive'])
@@ -56,7 +53,6 @@ onMounted(draw)
   position: absolute;
   pointer-events: none;
 
-  // ромбовидная карта, как у земли
   @include iso-flat;
 }
 </style>

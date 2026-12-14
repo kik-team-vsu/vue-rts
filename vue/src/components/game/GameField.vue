@@ -33,8 +33,7 @@
         </TransitionGroup>
       </div>
 
-      <!-- Настилы мостов: отдельный слой между судами, проходящими под мостом,
-           и юнитами на настиле (z-index слоёв - в стилях ниже) -->
+      <!-- Настилы мостов -->
       <div class="screen-view__layer screen-view__layer--bridges">
         <TransitionGroup name="destroy">
           <GameStaticObject
@@ -116,25 +115,17 @@ const FOLLOW_INTERVAL_MS = 150
 let dragging = false
 let dragLast: Point = { x: 0, y: 0 }
 
-// Окно игры: принимает ввод мыши и передаёт его в стор (выбор, приказы, камера).
-// Игровой логики здесь нет: элементы карты, события и камера живут в сторе, а рисуют их дочерние компоненты.
-// Объекты и юниты передаются пропсами: уничтоженный объект ещё проигрывает анимацию destroy со своими последними данными
+// Окно игры
 const store = useStore()
-// Объекты по слоям: мосты рисуются своим слоем выше судов под настилом (см. screen-view__layer--bridges).
-// Туман войны (стор fog): видимые объекты - живые, остальные - запомненные снимки с флагом fogged,
-// неразведанные не рисуются вовсе
 const displayObjects = computed<DisplayObject[]>(() => store.getters['fog/getDisplayObjects'])
 const staticObjects = computed<DisplayObject[]>(() =>
     displayObjects.value.filter((o) => !OBJECT_TYPES[o.type]?.passable))
 const bridges = computed<DisplayObject[]>(() =>
     displayObjects.value.filter((o) => OBJECT_TYPES[o.type]?.passable))
-// Юниты рисуются все, но чужие вне обзора скрыты (hidden): иначе уход в туман
-// проигрывал бы анимацию уничтожения
 const units = computed<Unit[]>(() => store.getters['world/getUnits'])
 const isUnitVisible = computed<(unit: Unit) => boolean>(() => store.getters['fog/isUnitVisible'])
 const visibleUnits = computed<Unit[]>(() => units.value.filter((u) => isUnitVisible.value(u)))
 const selectedIds = computed<number[]>(() => store.getters['selection/getSelectedIds'])
-// Месторождения, на которые есть приказ добычи: рамка как у выделенных
 const minedIds = computed<Set<number>>(() => new Set(
     store.getters['events/getActive'].flatMap((e: GameEvent) => e.type === 'mining' && e.targetId !== null ? [e.targetId] : [])))
 const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
@@ -328,7 +319,6 @@ const select = (id: number | null) => {
   store.dispatch('selection/select', id)
 }
 
-// Запомненное в тумане здание выбрать нельзя: его настоящее состояние игроку неизвестно
 const selectObject = (object: DisplayObject) => {
   if (!object.fogged) {
     select(object.id)
@@ -386,7 +376,7 @@ const finishSelect = () => {
     }
     return
   }
-  // кто попал в рамку на экране, решает spatial; здесь только отдаём выбранные id
+
   const ids = unitIdsInsideBox(visibleUnits.value, box, camera.value, {
     width: screenView.value.clientWidth,
     height: screenView.value.clientHeight,

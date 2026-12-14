@@ -3,7 +3,7 @@
 import { OBJECT_TYPES } from './config'
 import type { ResourceType, StaticObject } from './types'
 
-// Доля, которую рынок забирает себе с каждой сделки
+// Комиссия
 export const MARKET_FEE = 0.2
 
 // Ценность единицы ресурса: чем реже ресурс, тем он дороже
@@ -28,8 +28,6 @@ export interface ExchangeQuote {
 export const isResourceType = (value: unknown): value is ResourceType =>
   typeof value === 'string' && Object.hasOwn(RESOURCE_VALUE, value)
 
-// Сделка: amount единиц from меняем на to по курсу ценностей, минус комиссия.
-// Тот же ресурс или пустая партия - сделки нет (receive = 0)
 export const exchangeQuote = (from: ResourceType, to: ResourceType, amount: number): ExchangeQuote => {
   if (from === to || !Number.isInteger(amount) || amount <= 0) {
     return { give: amount, receive: 0, fee: 0 }
@@ -40,6 +38,5 @@ export const exchangeQuote = (from: ResourceType, to: ResourceType, amount: numb
   return { give: amount, receive, fee: Math.round((gross - receive) * 100) / 100 }
 }
 
-// Рынок - объект с флагом market в OBJECT_TYPES
 export const isMarket = (object: StaticObject | null | undefined): boolean =>
   !!object && !!OBJECT_TYPES[object.type]?.market

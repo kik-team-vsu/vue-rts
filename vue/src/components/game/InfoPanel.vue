@@ -24,7 +24,6 @@
         <div>Размер: {{ buildingType.size }}×{{ buildingType.size }}</div>
         <div>Обзор: {{ vision }}</div>
         <div v-if="buildingType.market">Обмен ресурсов, комиссия {{ marketFee }}%</div>
-        <!-- склад хранит запас ресурсов своей группы, рынок торгует из него же -->
         <template v-if="buildingType.storage || buildingType.market">
           <div>Запас нации:</div>
           <div v-for="(name, resource) in RESOURCE_NAMES" :key="resource">{{ name }}: {{ stock[resource] }}</div>
@@ -159,8 +158,6 @@ const stock = computed(() => {
 })
 
 const marketFee = Math.round(MARKET_FEE * 100)
-
-// радиус обзора (туман войны) выбранного юнита или здания
 const vision = computed(() => (selected.value ? visionOf(selected.value) : 0))
 
 const groupName = computed(() => {
