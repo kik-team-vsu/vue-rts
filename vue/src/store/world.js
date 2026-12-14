@@ -1,4 +1,4 @@
-import START_UNITS, {OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
+import {OBJECT_TYPES, START_RESOURCES, UNIT_TYPES} from '@/game/config'
 import {snapTo8Directions} from '@/game/coords'
 import {SCENARIOS} from '@/game/scenarios'
 import {getScenarioNations} from '@/game/nations'
@@ -91,10 +91,10 @@ export default {
     namespaced: true,
     state() {
         return {
-            objects: structuredClone(START_OBJECTS),
-            units: structuredClone(START_UNITS),
-            nextObjectId: nextId(START_OBJECTS, START_UNITS),
-            // До старта в меню показываем карту первого сценария - базового
+            // До старта в меню видна только карта первого сценария - базового, без объектов и юнитов
+            objects: [],
+            units: [],
+            nextObjectId: 1,
             terrainMap: buildTerrainMap(SCENARIOS[0].terrain),
             // Задания производства юнитов в зданиях (ProductionJob): у здания не бывает двух сразу
             production: [],

@@ -15,72 +15,75 @@
     <div class="screen-view__world" :style="worldStyle">
       <GameGround />
 
-      <!-- Туман войны: закрывает землю; объекты и юниты рисуются поверх по правилам видимости -->
-      <FogOverlay />
+      <!-- В меню за местностью ничего не видно: объекты и юниты появятся после выбора сценария -->
+      <template v-if="started">
+        <!-- Туман войны: закрывает землю; объекты и юниты рисуются поверх по правилам видимости -->
+        <FogOverlay />
 
-      <div class="screen-view__layer screen-view__layer--objects">
-        <!-- Уничтоженный объект не пропадает сразу, а проигрывает анимацию destroy -->
+        <div class="screen-view__layer screen-view__layer--objects">
+          <!-- Уничтоженный объект не пропадает сразу, а проигрывает анимацию destroy -->
+          <TransitionGroup name="destroy">
+            <GameStaticObject
+                v-for="o in staticObjects"
+                :key="o.id"
+                :object="o"
+                :type="OBJECT_TYPES[o.type]"
+                :selected="selectedIds.includes(o.id) || minedIds.has(o.id)"
+                :fogged="!!o.fogged"
+                :remembered-constructing="!!o.constructing"
+                @select="selectObject(o)"/>
+          </TransitionGroup>
+        </div>
+
+        <!-- Настилы мостов -->
+        <div class="screen-view__layer screen-view__layer--bridges">
+          <TransitionGroup name="destroy">
+            <GameStaticObject
+                v-for="o in bridges"
+                :key="o.id"
+                :object="o"
+                :type="OBJECT_TYPES[o.type]"
+                :selected="selectedIds.includes(o.id)"
+                :fogged="!!o.fogged"
+                :remembered-constructing="!!o.constructing"
+                @select="selectObject(o)"/>
+          </TransitionGroup>
+        </div>
+
+        <!-- Приказы выбранных юнитов: путь и точка назначения -->
+        <UnitOrders />
+
+        <!-- Кто кого атакует: линия от атакующего к текущей позиции цели -->
+        <div
+            v-for="attack in attacks"
+            :key="'attack-line-' + attack.id"
+            class="screen-view__attack-line"
+            :style="attack.lineStyle" />
+
         <TransitionGroup name="destroy">
-          <GameStaticObject
-              v-for="o in staticObjects"
-              :key="o.id"
-              :object="o"
-              :type="OBJECT_TYPES[o.type]"
-              :selected="selectedIds.includes(o.id) || minedIds.has(o.id)"
-              :fogged="!!o.fogged"
-              :remembered-constructing="!!o.constructing"
-              @select="selectObject(o)"/>
+          <GameUnit
+              v-for="u in units"
+              :key="u.id"
+              :unit="u"
+              :type="UNIT_TYPES[u.type]"
+              :selected="selectedIds.includes(u.id)"
+              :hidden="!isUnitVisible(u)"
+              @select="(additive) => selectUnit(u.id, additive)"/>
         </TransitionGroup>
-      </div>
 
-      <!-- Настилы мостов -->
-      <div class="screen-view__layer screen-view__layer--bridges">
-        <TransitionGroup name="destroy">
-          <GameStaticObject
-              v-for="o in bridges"
-              :key="o.id"
-              :object="o"
-              :type="OBJECT_TYPES[o.type]"
-              :selected="selectedIds.includes(o.id)"
-              :fogged="!!o.fogged"
-              :remembered-constructing="!!o.constructing"
-              @select="selectObject(o)"/>
-        </TransitionGroup>
-      </div>
+        <div
+            v-for="attack in attacks"
+            :key="'attack-mark-' + attack.id"
+            class="screen-view__attack-mark"
+            :style="attack.markStyle" />
 
-      <!-- Приказы выбранных юнитов: путь и точка назначения -->
-      <UnitOrders />
-
-      <!-- Кто кого атакует: линия от атакующего к текущей позиции цели -->
-      <div
-          v-for="attack in attacks"
-          :key="'attack-line-' + attack.id"
-          class="screen-view__attack-line"
-          :style="attack.lineStyle" />
-
-      <TransitionGroup name="destroy">
-        <GameUnit
-            v-for="u in units"
-            :key="u.id"
-            :unit="u"
-            :type="UNIT_TYPES[u.type]"
-            :selected="selectedIds.includes(u.id)"
-            :hidden="!isUnitVisible(u)"
-            @select="(additive) => selectUnit(u.id, additive)"/>
-      </TransitionGroup>
-
-      <div
-          v-for="attack in attacks"
-          :key="'attack-mark-' + attack.id"
-          class="screen-view__attack-mark"
-          :style="attack.markStyle" />
-
-      <BuildingPreview
-          v-if="buildingType && buildingConfig && buildingPlacement"
-          :type-id="buildingType"
-          :type="buildingConfig"
-          :placement="buildingPlacement"
-          :group="buildingGroup" />
+        <BuildingPreview
+            v-if="buildingType && buildingConfig && buildingPlacement"
+            :type-id="buildingType"
+            :type="buildingConfig"
+            :placement="buildingPlacement"
+            :group="buildingGroup" />
+      </template>
     </div>
 
     <div
@@ -134,6 +137,7 @@ const buildingConfig = computed<BuildingType | null>(() => store.getters['constr
 const buildingPlacement = computed<BuildingPlacement | null>(() => store.getters['construction/getPlacement'])
 const buildingGroup = computed<number>(() => store.getters['construction/getGroup'])
 
+const started = computed<boolean>(() => store.getters['game/getStarted'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const isRunning = computed<boolean>(() => store.getters['game/isRunning'])
 const screenView = ref<HTMLElement | null>(null)
