@@ -40,7 +40,10 @@
     <template v-else>
       <div class="game-controls__bar">
         <span class="game-controls__mode">Режим: {{ modeLabel }}</span>
-        <button class="game-controls__button" @mousedown.prevent @click="() => showStats = !showStats">Статистика</button>
+        <button v-if="!isGameOver" class="game-controls__button" :aria-expanded="panel === 'diplomacy'"
+            @mousedown.prevent @click="togglePanel('diplomacy')">Дипломатия</button>
+        <button v-if="!isGameOver" class="game-controls__button" :aria-expanded="panel === 'stats'"
+            @mousedown.prevent @click="togglePanel('stats')">Статистика</button>
         <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => togglePause()">
           {{ paused ? 'Продолжить' : 'Пауза' }}
         </button>
@@ -50,8 +53,9 @@
 
       <div v-if="paused && !isGameOver" class="game-controls__banner">Пауза</div>
 
-      <div v-if="showStats && !isGameOver" class="game-controls__stats">
-        <GameStats />
+      <div v-if="panel && !isGameOver" class="game-controls__stats">
+        <DiplomacyPanel v-if="panel === 'diplomacy'" />
+        <GameStats v-else />
       </div>
 
       <div v-if="isGameOver" class="game-controls__banner game-controls__banner--menu">
@@ -71,13 +75,18 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStore } from 'vuex'
 import { SCENARIOS } from '@/game/scenarios'
 import GameStats from '@/components/game/GameStats.vue'
+import DiplomacyPanel from '@/components/game/DiplomacyPanel.vue'
 import { GAME_MODES, RESOURCE_NAMES, getModeInfo } from '@/game/modes'
 import type { EconomyGoal, GameMode } from '@/game/modes'
 import type { ResourceType } from '@/game/types'
 
 const store = useStore()
 const scenarios = SCENARIOS
-const showStats = ref(false)
+type Panel = 'stats' | 'diplomacy'
+const panel = ref<Panel | null>(null)
+const togglePanel = (name: Panel) => {
+  panel.value = panel.value === name ? null : name
+}
 const modes = GAME_MODES
 const resourceNames = RESOURCE_NAMES
 const started = computed<boolean>(() => store.getters['game/getStarted'])
@@ -115,14 +124,19 @@ const changeAmount = (e: Event) => {
 }
 
 const startScenario = (id: string) => {
+  panel.value = null
   store.dispatch('game/loadScenario', id)
 }
 
 const openMenu = () => {
+  panel.value = null
   store.dispatch('game/openMenu')
 }
 
 const onKeyDown = (e: KeyboardEvent) => {
+  if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLButtonElement) {
+    return
+  }
   if (e.code === 'Space' && !e.repeat && started.value && !isGameOver.value) {
     e.preventDefault()
     togglePause()
@@ -147,9 +161,11 @@ onUnmounted(() => {
   pointer-events: none;
 
   &__bar {
-    position: absolute;
-    top: 20px;
-    right: 20px;
+    margin: 20px 20px 0 auto;
+    width: fit-content;
+    max-width: calc(100% - 40px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
     display: flex;
     gap: 8px;
     pointer-events: auto;
@@ -189,9 +205,8 @@ onUnmounted(() => {
   }
 
   &__stats {
-    position: absolute;
-    top: 70px;
-    right: 20px;
+    margin: 16px 20px 0 auto;
+    width: fit-content;
     padding: 10px 14px;
     border-radius: $banner-radius;
     background: $banner-background;
