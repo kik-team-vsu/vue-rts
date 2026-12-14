@@ -8,27 +8,65 @@
     <!-- плавающие суда стоят прямо в воде: у них нет тени на воде -->
     <div v-if="shape === 'human'" class="game-unit__shadow" />
 
-    <!-- пеший юнит: человечек из css-фигур, стоит ногами в точке position -->
+    <!-- пеший юнит: объёмная модель из изометрических кубов (тело + голова) с 4 гранями -->
     <template v-if="shape === 'human'">
-      <div class="game-unit__leg game-unit__leg--left" />
-      <div class="game-unit__leg game-unit__leg--right" />
-      <div class="game-unit__body" :style="{ backgroundColor: type.color }" />
-      <div class="game-unit__arm game-unit__arm--left" />
-      <!-- в правой руке инструмент из типа юнита: этой рукой юнит бьёт. Без weapon рука пустая -->
-      <div class="game-unit__arm game-unit__arm--right">
-        <div v-if="weapon === 'hammer'" class="game-unit__hammer">
-          <div class="game-unit__hammer-head" />
+      <div class="game-unit__cube-anchor">
+        <!-- туловище: куб с 4 гранями (перед, левый/правый бок, спина) и верхом -->
+        <div
+            v-for="face in bodyCube.walls"
+            :key="'body-' + face.side"
+            class="game-unit__cube-face"
+            :class="[`game-unit__cube-face--${face.side}`, `game-unit__cube-face--${unit.type}`]"
+            :style="face.style">
+          <!-- перед туловища: пояс с пряжкой -->
+          <div v-if="face.side === 'front'" class="game-unit__belt">
+            <div class="game-unit__buckle" />
+          </div>
+          <!-- спина туловища: рюкзак / щит / колчан -->
+          <div v-else-if="face.side === 'back'" class="game-unit__back-gear" />
+          <!-- левый бок: левая рука и груз рабочего -->
+          <template v-else-if="face.side === 'left'">
+            <div class="game-unit__limb game-unit__limb--left" />
+            <div v-if="cargoColor" class="game-unit__cargo" :style="{ backgroundColor: cargoColor }" />
+          </template>
+          <!-- правый бок: правая рука с оружием (молоток, топор или лук) -->
+          <div v-else-if="face.side === 'right'" class="game-unit__limb game-unit__limb--right">
+            <div v-if="weapon === 'hammer'" class="game-unit__hammer">
+              <div class="game-unit__hammer-head" />
+            </div>
+            <div v-else-if="weapon === 'axe'" class="game-unit__axe">
+              <div class="game-unit__axe-blade" />
+            </div>
+            <div v-else-if="weapon === 'bow'" class="game-unit__bow">
+              <div class="game-unit__bow-string" />
+            </div>
+          </div>
         </div>
-        <div v-else-if="weapon === 'axe'" class="game-unit__axe">
-          <div class="game-unit__axe-blade" />
+        <div
+            class="game-unit__cube-top"
+            :style="bodyCube.topStyle" />
+
+        <!-- голова: куб с 4 гранями (лицо с глазами, виски, затылок) и макушкой -->
+        <div
+            v-for="face in headCube.walls"
+            :key="'head-' + face.side"
+            class="game-unit__cube-face game-unit__cube-face--head"
+            :class="`game-unit__cube-face--${face.side}`"
+            :style="face.style">
+          <!-- перед головы: глаза -->
+          <div v-if="face.side === 'front'" class="game-unit__eyes">
+            <span class="game-unit__eye" />
+            <span class="game-unit__eye" />
+          </div>
+          <!-- бока головы: висок / край повязки -->
+          <div v-else-if="face.side === 'left' || face.side === 'right'" class="game-unit__side-hair" />
+          <!-- спина головы: волосы / затылок -->
+          <div v-else-if="face.side === 'back'" class="game-unit__back-hair" />
         </div>
-        <div v-else-if="weapon === 'bow'" class="game-unit__bow">
-          <div class="game-unit__bow-string" />
-        </div>
+        <div
+            class="game-unit__cube-top game-unit__cube-top--head"
+            :style="headCube.topStyle" />
       </div>
-      <!-- груз рабочего: узелок цвета ресурса в левой руке, пока рабочий его несёт -->
-      <div v-if="cargoColor" class="game-unit__cargo" :style="{ backgroundColor: cargoColor }" />
-      <div class="game-unit__head" :style="{ backgroundColor: type.color }" />
     </template>
 
     <!--
@@ -106,6 +144,7 @@ import { depthZIndex, worldToScreen } from '@/game/coords'
 import { overlaps, unitFootprint } from '@/game/spatial'
 import { bridgesOf } from '@/game/terrain'
 import { BOAT_DIMS, WARSHIP_DIMS, vesselGeometry } from '@/game/vessel'
+import { buildIsoCube } from '@/game/cube'
 import type { ResourceType, Unit, UnitType } from '@/game/types'
 
 // Юнит: у пеших - человечек, у водных - лодка или корабль; точка position - центр на воде.
@@ -166,6 +205,20 @@ const barWidth = computed(() => Math.round(Math.min(84, Math.max(36, props.type.
 
 // Курс судна в мировых радианах: 0 - нос в +x мира. Стоящее судно сохраняет последний курс
 const facing = computed(() => props.unit.facing ?? Math.PI / 4)
+
+// Куб туловища и куб головы пешего юнита
+const bodyCube = computed(() => {
+  const size = Math.round(props.type.width * 0.65)
+  const height = Math.round(props.type.height * 0.48)
+  return buildIsoCube(size, height, 4, facing.value, props.type.color)
+})
+
+const headCube = computed(() => {
+  const bodyHeight = Math.round(props.type.height * 0.48)
+  const size = Math.round(props.type.width * 0.46)
+  const height = Math.round(props.type.height * 0.34)
+  return buildIsoCube(size, height, 4 + bodyHeight, facing.value, props.type.color)
+})
 
 // Корпус в плане: длина от кормы до носа и ширина в борт, в мировых пикселях
 const dims = computed(() => (shape.value === 'warship' ? WARSHIP_DIMS : BOAT_DIMS))
@@ -239,6 +292,137 @@ $leg-step: 25deg;
     transform: translateY(50%);
   }
 
+  // Якорь в центре стоп юнита (точка position на земле)
+  &__cube-anchor {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 0;
+    height: 0;
+  }
+
+  // Вертикальная грань куба (перед, левый/правый бок, спина)
+  &__cube-face {
+    position: absolute;
+    transform-origin: 0 0;
+    border: $outline-width solid $outline-color;
+    box-sizing: border-box;
+    overflow: visible;
+
+    // Боковые и задняя грани затемнены для читаемого объёма
+    &--left {
+      background-image: linear-gradient($wall-shade, $wall-shade);
+    }
+
+    &--right,
+    &--back {
+      background-image: linear-gradient($wall-shade-dark, $wall-shade-dark);
+    }
+  }
+
+  // Верхняя грань куба (крышка)
+  &__cube-top {
+    position: absolute;
+    border: $outline-width solid $outline-color;
+    box-sizing: border-box;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.18));
+  }
+
+  // Белая обводка всех граней при выделении юнита
+  &--selected &__cube-face,
+  &--selected &__cube-top {
+    border-color: $selected-color;
+  }
+
+  // Глаза на передней грани головы
+  &__eyes {
+    position: absolute;
+    left: 18%;
+    right: 18%;
+    top: 34%;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  &__eye {
+    width: 3px;
+    height: 3px;
+    background: #111827;
+    box-shadow: 0 0 0 1px #f9fafb;
+  }
+
+  // Боковая полоса волос/шлема на сторонах головы
+  &__side-hair {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 30%;
+    background: rgba(17, 24, 39, 0.45);
+  }
+
+  // Затылок на задней грани головы
+  &__back-hair {
+    position: absolute;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.4);
+  }
+
+  // Пояс с пряжкой на передней грани туловища
+  &__belt {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 22%;
+    height: 3px;
+    background: #1f2937;
+  }
+
+  &__buckle {
+    position: absolute;
+    left: 50%;
+    top: -1px;
+    width: 4px;
+    height: 5px;
+    margin-left: -2px;
+    background: #facc15;
+  }
+
+  // Снаряжение на спине (рюкзак рабочего / щит воина / колчан лучника)
+  &__back-gear {
+    position: absolute;
+    left: 22%;
+    right: 22%;
+    top: 16%;
+    bottom: 24%;
+    border: 1px solid $outline-color;
+    border-radius: 2px;
+    background: #78350f;
+  }
+
+  // Руки на левой и правой боковых гранях туловища
+  &__limb {
+    position: absolute;
+    left: 42%;
+    top: 18%;
+    z-index: 2;
+    width: 4px;
+    height: 62%;
+    border-radius: 2px;
+    background: $outline-color;
+    transform-origin: top center;
+
+    &--left {
+      --step-a: 15deg;
+      --step-b: -20deg;
+    }
+
+    &--right {
+      --step-a: -20deg;
+      --step-b: 20deg;
+    }
+  }
+
   // груз рабочего
   &__cargo {
     position: absolute;
@@ -304,11 +488,11 @@ $leg-step: 25deg;
   // лезвие топора
   &__axe-blade {
     position: absolute;
-    left: -7px;
+    left: 2px;
     bottom: -1px;
     width: 9px;
     height: 8px;
-    border-radius: 70% 20% 20% 70%;
+    border-radius: 20% 70% 70% 20%;
     background: linear-gradient(to right, #e5e7eb, #9ca3af);
   }
 
@@ -429,19 +613,23 @@ $leg-step: 25deg;
   }
 
   // Ходьба из двух кадров
-  &--walking > &__leg,
-  &--walking > &__arm {
+  &--walking &__cube-anchor {
+    animation: cube-bob 0.35s ease-in-out infinite;
+  }
+
+  &--walking &__limb {
     animation: walk 0.4s steps(1) infinite;
   }
 
   // Удар пешего: замах правой рукой наружу и взмах поперёк тела,
   // темп - период из attackSpeed юнита. Добыча - те же замахи молотком
-  &--attacking > &__arm--right,
-  &--mining > &__arm--right {
+  &--attacking &__limb--right,
+  &--mining &__limb--right {
     animation: strike var(--strike-period, 1s) ease-in-out infinite;
   }
+
   // Стрелок при атаке поднимает лук и целится
-  &--ranged.game-unit--attacking > &__arm--right {
+  &--ranged.game-unit--attacking &__limb--right {
     animation: shoot var(--strike-period, 1s) ease-in-out infinite;
   }
 }
@@ -530,6 +718,17 @@ $leg-step: 25deg;
 
   55% {
     transform: rotate(-60deg);
+  }
+}
+
+@keyframes cube-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-2px);
   }
 }
 </style>

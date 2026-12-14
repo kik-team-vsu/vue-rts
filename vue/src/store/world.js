@@ -1,4 +1,5 @@
 import START_UNITS, {OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
+import {snapTo8Directions} from '@/game/coords'
 import {SCENARIOS} from '@/game/scenarios'
 import {advanceUnits, orderUnit} from '@/game/movement'
 import {getBuildingError, getBuildingType} from '@/game/building'
@@ -74,6 +75,7 @@ const makeSpawnedUnit = (state, building, unitType) => {
         hp: unitStats.maxHp,
         position: building.position,
         target: null,
+        facing: Math.PI / 4,
     }
     // Ищем от центра здания: первое свободное место окажется вплотную к нему
     const position = findNearestFreePosition(state, unitFootprint(unit), {
@@ -196,6 +198,14 @@ export default {
             if (unit) {
                 unit.target = null
                 unit.path = null
+                if (unit.targetId !== null && unit.targetId !== undefined) {
+                    const goal = state.units.find((u) => u.id === unit.targetId) ?? state.objects.find((o) => o.id === unit.targetId)
+                    if (goal) {
+                        const angle = Math.atan2(goal.position.y - unit.position.y, goal.position.x - unit.position.x)
+                        const isVessel = UNIT_TYPES[unit.type].shape === 'boat' || UNIT_TYPES[unit.type].shape === 'warship'
+                        unit.facing = isVessel ? angle : snapTo8Directions(angle)
+                    }
+                }
             }
         },
         // Выходим из режима атаки: цель умерла или отменена другим приказом
