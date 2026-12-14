@@ -1,11 +1,16 @@
 import { PLAYER_GROUP, groupColor } from '@/game/config'
 import { SCENARIOS } from '@/game/scenarios'
+import { getNationStrengths } from '@/game/diplomacy'
 import { areEnemyNations, getScenarioNations } from '@/game/nations'
+
+// Одна запись на пару независимо от того, кто предложил союз
+const pairKey = (a, b) => a < b ? `${a}:${b}` : `${b}:${a}`
 
 export default {
   namespaced: true,
   state: () => ({
     list: getScenarioNations(SCENARIOS[0]),
+    alliances: {},
   }),
   getters: {
     getAll: (state) => state.list,
@@ -17,12 +22,27 @@ export default {
       return getters.getById(id)?.name ?? `Нация ${id}`
     },
     getColor: (state, getters) => (id) => getters.getById(id)?.color ?? groupColor(id),
+    getActive: (state, getters, rootState, rootGetters) =>
+      state.list.filter((nation) => rootGetters['game/getAliveGroups'].includes(nation.id)),
+    strengths: (state, getters, rootState) => getNationStrengths(rootState.world.units),
+    getStrength: (state, getters) => (id) => getters.strengths[id] ?? 0,
+    areAllies: (state) => (first, second) => !!state.alliances[pairKey(first, second)],
     areEnemies: (state, getters) => (first, second) =>
-      !!getters.getById(first) && !!getters.getById(second) && areEnemyNations(first, second),
+      !!getters.getById(first) && !!getters.getById(second) &&
+      areEnemyNations(first, second) && !getters.areAllies(first, second),
   },
   mutations: {
     SET_NATIONS: (state, nations) => {
       state.list = nations
+      state.alliances = {}
+    },
+    SET_ALLIANCE: (state, { from, to, allied }) => {
+      const key = pairKey(from, to)
+      if (allied) {
+        state.alliances[key] = true
+      } else {
+        delete state.alliances[key]
+      }
     },
   },
   actions: {
