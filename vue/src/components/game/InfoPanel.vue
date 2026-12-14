@@ -15,6 +15,7 @@
         <div v-if="unitCargo">Груз: {{ unitCargo }}</div>
         <div>Скорость: {{ unitSpeed }}</div>
         <div>Местность: {{ unitTerrain }}</div>
+        <div>Направление: {{ unitDirection }}</div>
         <div>{{ unitAction }}</div>
       </template>
       <template v-else-if="buildingType">
@@ -55,11 +56,18 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
+import { directionName } from '@/game/coords'
 import type { GameEvent, StaticObject, Unit } from '@/game/types'
 
 const store = useStore()
 const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
 const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
+
+const unitDirection = computed(() => {
+  if (unit.value) {
+    return directionName(unit.value.facing ?? Math.PI / 4)
+  }
+})
 
 const unit = computed(() => {
   const selectedObject = selected.value
