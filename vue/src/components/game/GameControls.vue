@@ -47,7 +47,7 @@
             :value="fogValue"
             @mousedown.stop
             @change="(e) => changeFog(e)">
-          <option v-for="group in fogGroups" :key="group" :value="group">Туман: группа {{ group }}</option>
+          <option v-for="nation in fogNations" :key="nation.id" :value="nation.id">Туман: {{ nation.name }}</option>
           <option value="off">Туман: выключен</option>
         </select>
         <button v-if="!isGameOver" class="game-controls__button" :aria-expanded="panel === 'diplomacy'"
@@ -87,9 +87,8 @@ import { SCENARIOS } from '@/game/scenarios'
 import GameStats from '@/components/game/GameStats.vue'
 import DiplomacyPanel from '@/components/game/DiplomacyPanel.vue'
 import { GAME_MODES, RESOURCE_NAMES, getModeInfo } from '@/game/modes'
-import { GROUP_PALETTE } from '@/game/config'
 import type { EconomyGoal, GameMode } from '@/game/modes'
-import type { ResourceType } from '@/game/types'
+import type { Nation, ResourceType } from '@/game/types'
 
 const store = useStore()
 const scenarios = SCENARIOS
@@ -119,7 +118,7 @@ const togglePause = () => {
 }
 
 // Туман войны
-const fogGroups = GROUP_PALETTE.map((_, index) => index + 1)
+const fogNations = computed<Nation[]>(() => store.getters['nations/getAll'])
 const fogValue = computed(() => store.getters['fog/isEnabled'] ? String(store.getters['fog/getViewer']) : 'off')
 const changeFog = (e: Event) => {
   const value = (e.target as HTMLSelectElement).value
@@ -193,6 +192,17 @@ onUnmounted(() => {
     display: flex;
     gap: 8px;
     pointer-events: auto;
+  }
+
+  &__bar &__button,
+  &__bar &__field {
+    padding: 10px 15px;
+  }
+
+  &__bar &__button,
+  &__bar &__field,
+  &__bar &__mode {
+    font-size: 20px;
   }
 
   &__button {

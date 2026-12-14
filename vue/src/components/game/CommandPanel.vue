@@ -3,9 +3,16 @@
   <div
       v-if="isRunning"
       class="command-panel"
+      :class="{ 'command-panel--collapsed': collapsed }"
       @mousedown.stop
       @contextmenu.prevent="cancelBuilding">
-    <div class="command-panel__title">Строительство</div>
+    <button
+        class="command-panel__toggle"
+        :aria-expanded="!collapsed"
+        @mousedown.prevent
+        @click="collapsed = !collapsed">
+      Строительство
+    </button>
     <div class="command-panel__groups">
       <button
           v-for="nation in nations"
@@ -70,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useStore } from 'vuex'
 import { COMMANDS, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import MarketPanel from './MarketPanel.vue'
@@ -89,6 +96,7 @@ const buildings = Object.keys(OBJECT_TYPES).flatMap((id) => {
 })
 const startBuilding = (typeId: string) => store.dispatch('construction/start', typeId)
 const cancelBuilding = () => store.dispatch('construction/cancel')
+const collapsed = ref<boolean>(false)
 
 // Нация, от имени которой строятся здания
 const selectedGroup = computed<number>(() => store.getters['construction/getGroup'])
@@ -233,9 +241,29 @@ const run = (command: Command) => {
   background: $panel-background;
   border-radius: $panel-radius;
 
-  &__title {
+  // сворачивает и разворачивает панель
+  &__toggle {
+    padding: 2px 8px;
+    border: 0;
+    border-radius: $button-radius;
+    background: transparent;
     color: $panel-text-color;
+    font: inherit;
     font-weight: bold;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: $panel-background-hover;
+    }
+  }
+  
+  &--collapsed {
+    padding: 4px;
+  }
+
+  &--collapsed > :not(&__toggle) {
+    display: none;
   }
 
   &__groups {

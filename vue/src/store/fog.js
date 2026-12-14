@@ -3,13 +3,6 @@ import { OBJECT_TYPES, PLAYER_GROUP, UNIT_TYPES } from '@/game/config'
 import { createFogGrid, isAreaExplored, isAreaVisible, updateFogGrid, updateMemory } from '@/game/fog'
 import { staticFootprint, unitFootprint } from '@/game/spatial'
 
-// Туман войны (логика - в game/fog.ts).
-// У каждой группы своя сетка секций карты с флагами «разведано» и «видно сейчас» и своя память о зданиях.
-// Показываем карту глазами группы viewer: свои юниты и здания видны всегда, чужие юниты - только в обзоре,
-// чужие здания и месторождения - в обзоре или такими, какими их запомнили.
-// Сетки и память - обычные (не реактивные) массивы: обновляются каждый кадр на месте,
-// а компоненты подписываются на счётчик version
-
 const MUTATIONS = {
   RESET: 'RESET',
   UPDATE: 'UPDATE',
@@ -24,7 +17,6 @@ const gridOf = (state, group) => {
   return state.grids[group]
 }
 
-// Подписка геттера на кадр тумана: сетки не реактивны, поэтому читаем счётчик кадров
 const track = (state) => state.version
 
 const memoryOf = (state, group) => {
@@ -41,22 +33,19 @@ export default {
       enabled: true,
       viewer: PLAYER_GROUP,
       version: 0,
-      grids: markRaw({}), // группа -> Uint8Array FOG_COLS × FOG_ROWS
-      memory: markRaw({}), // группа -> Map(id объекта -> запомненный снимок)
+      grids: markRaw({}),
+      memory: markRaw({}),
     }
   },
   getters: {
     isEnabled: (state) => state.enabled,
     getViewer: (state) => state.viewer,
     getVersion: (state) => state.version,
-    // Туман действует только в идущей партии: в меню видна вся карта
     isActive: (state, getters, rootState) => state.enabled && rootState.game.started,
-    // Сетка группы (null - группа ещё ничего не видела); version - подписка на обновление
     getGrid: (state) => (group) => {
       track(state)
       return state.grids[group] ?? null
     },
-    // Виден ли юнит группе viewer прямо сейчас
     isUnitVisible: (state, getters) => (unit) => {
       track(state)
       if (!getters.isActive || unit.group === state.viewer) {
@@ -65,7 +54,6 @@ export default {
       const grid = state.grids[state.viewer]
       return !!grid && isAreaVisible(grid, unitFootprint(unit))
     },
-    // Виден ли статичный объект группе viewer прямо сейчас (не по памяти)
     isObjectVisible: (state, getters) => (object) => {
       track(state)
       if (!getters.isActive || object.group === state.viewer) {
@@ -74,10 +62,8 @@ export default {
       const grid = state.grids[state.viewer]
       return !!grid && isAreaVisible(grid, staticFootprint(object))
     },
-    // Знает ли viewer об объекте: видит сейчас или помнит
     isObjectKnown: (state, getters) => (object) =>
       getters.isObjectVisible(object) || !!state.memory[state.viewer]?.has(object.id),
-    // Участок целиком разведан группой (строить можно только на разведанной земле)
     isAreaExplored: (state, getters) => (group, area) => {
       track(state)
       if (!getters.isActive) {
@@ -86,8 +72,6 @@ export default {
       const grid = state.grids[group]
       return !!grid && isAreaExplored(grid, area)
     },
-    // Статичные объекты глазами viewer: видимые - живые объекты мира, остальные - запомненные снимки
-    // с флагом fogged (снимок остаётся, даже если здание уже разрушено вне обзора)
     getDisplayObjects: (state, getters, rootState) => {
       track(state)
       const objects = rootState.world.objects
@@ -119,9 +103,11 @@ export default {
       state.grids = markRaw({})
       state.memory = markRaw({})
       groups.forEach((group) => gridOf(state, group))
+      if (!groups.includes(state.viewer)) {
+        state.viewer = PLAYER_GROUP
+      }
       state.version++
     },
-    // Кадр тумана: обзор всех групп по их юнитам и зданиям, затем память о статичных объектах
     [MUTATIONS.UPDATE]: (state, { objects, units, constructions }) => {
       const building = new Set(constructions.map((job) => job.objectId))
       const sources = new Map()
@@ -148,13 +134,11 @@ export default {
     },
   },
   actions: {
-    // Вызывается при загрузке сценария: всё закрыто, сразу открываем стартовый обзор
     reset: ({ commit, dispatch, rootGetters }) => {
       commit(MUTATIONS.RESET, rootGetters['world/getAliveGroups'])
       dispatch('update')
       dispatch('focusViewer')
     },
-    // Каждый кадр из engine/tick (только когда мир идёт)
     update: ({ getters, commit, dispatch, rootState, rootGetters }) => {
       const world = rootState.world
       commit(MUTATIONS.UPDATE, {
@@ -165,7 +149,6 @@ export default {
       if (!getters.isActive) {
         return
       }
-      // выбранный чужой юнит или здание скрылись в тумане - снимаем выбор
       for (const id of rootGetters['selection/getSelectedIds']) {
         const item = rootGetters['world/getById'](id)
         if (item && item.group !== getters.getViewer) {
@@ -179,7 +162,6 @@ export default {
     setEnabled: ({ commit }, enabled) => {
       commit(MUTATIONS.SET_ENABLED, !!enabled)
     },
-    // Смотреть на карту глазами другой группы; камера переезжает к её базе
     setViewer: ({ state, commit, dispatch }, group) => {
       if (!Number.isInteger(group) || group <= 0 || group === state.viewer) {
         return
@@ -188,7 +170,6 @@ export default {
       dispatch('selection/clear', null, { root: true })
       dispatch('focusViewer')
     },
-    // Камера на базу группы viewer: самое большое её здание, иначе первый юнит
     focusViewer: ({ state, dispatch, rootState }) => {
       const own = rootState.world.objects.filter((o) => o.group === state.viewer)
       const size = (o) => OBJECT_TYPES[o.type]?.width ?? 0
