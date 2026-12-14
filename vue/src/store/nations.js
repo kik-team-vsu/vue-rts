@@ -65,6 +65,13 @@ export default {
       }
       return decision
     },
+    declareWar: ({ getters, commit }, { from, to }) => {
+      if (!getters.canNegotiate(from, to) || !getters.areAllies(from, to)) {
+        return 'unavailable'
+      }
+      commit('SET_ALLIANCE', { from, to, allied: false })
+      return 'war'
+    },
     load: ({ commit, dispatch }, scenario) => {
       const nations = getScenarioNations(scenario)
       commit('SET_NATIONS', nations)
