@@ -133,6 +133,27 @@ export default {
     },
   },
   actions: {
+    // Убираем только атаки новых союзников, сохраняя порядок остальных приказов
+    stopAlliedAttacks: ({ state, rootGetters, commit, dispatch }) => {
+      const attacks = state.list.filter((event) => event.type === 'attack')
+      for (const event of attacks) {
+        const unit = rootGetters['world/getById'](event.actorId)
+        const target = rootGetters['world/getById'](event.targetId)
+        if (unit && target && rootGetters['nations/areAllies'](unit.group, target.group)) {
+          if (event.status === EVENT_STATUS.ACTIVE) {
+            commit('world/STOP_UNIT', unit.id, { root: true })
+            commit('world/STOP_ATTACK', unit.id, { root: true })
+            dispatch('complete', event.id)
+          } else {
+            const previous = state.list.find((item) => item.nextId === event.id)
+            if (previous) {
+              commit(MUTATIONS.SET_NEXT, { id: previous.id, nextId: event.nextId })
+            }
+            commit(MUTATIONS.REMOVE, event.id)
+          }
+        }
+      }
+    },
     // Новое событие объекта.
     // append = false: прежние события объекта отменяются, новое начинается сразу.
     // append = true (Shift): событие встаёт в конец очереди и начнётся, когда завершится предыдущее
