@@ -2,7 +2,7 @@
 <template>
   <div
       class="game-static-object"
-      :class="[{ 'game-static-object--selected': selected, 'game-static-object--constructing': construction !== null }, typeClass]"
+      :class="[{ 'game-static-object--selected': selected, 'game-static-object--constructing': isConstructing, 'game-static-object--fogged': fogged }, typeClass]"
       :style="style"
       :data-object-id="object.id"
       @mousedown.left.stop="() => pushEmit()"
@@ -49,26 +49,27 @@ import RockMound from './parts/RockMound.vue'
 import { depthZIndex, ISO_SCALE, worldToScreen } from '@/game/coords'
 import type { BuildingType, ObjectType, ProductionJob, StaticObject } from '@/game/types'
 
-// статичный объект на карте (здание, дерево): объёмная коробка с точкой привязки в центре основания
-// Компонент только рисует: данные объекта приходят из стора world через GameField и не меняются здесь
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   object: StaticObject
   type: ObjectType | BuildingType
   selected: boolean
-}>()
+  fogged?: boolean
+  rememberedConstructing?: boolean
+}>(), { fogged: false, rememberedConstructing: false })
 
 const store = useStore()
 
-// модификатор типа на корне: у мостов настил, у месторождождений - вкрапления руды и золота на камнях
 const typeClass = computed(() => `game-static-object--${props.object.type}`)
 
-// что здание создаёт сейчас: полоска производства над полоской жизней
-const production = computed<ProductionJob | null>(() => store.getters['world/getProductionByBuilding'](props.object.id))
+// процесс производств
+const production = computed<ProductionJob | null>(() =>
+  props.fogged ? null : store.getters['world/getProductionByBuilding'](props.object.id))
 
 // строится ли здание сейчас (null = построено): полоска стройки на месте полоски производства
-const construction = computed(() => store.getters['world/getConstructionByObject'](props.object.id))
+const construction = computed(() =>
+  props.fogged ? null : store.getters['world/getConstructionByObject'](props.object.id))
+const isConstructing = computed(() => (props.fogged ? props.rememberedConstructing : construction.value !== null))
 
-// событие для родителя (GameField): если на объект кликнули, его надо выбрать
 const emit = defineEmits<{ select: [] }>()
 const pushEmit = () => emit('select')
 
@@ -166,6 +167,23 @@ const faces = computed(() => {
     .game-static-object__top {
       opacity: $ghost-opacity;
     }
+  }
+
+  &--fogged {
+    filter: brightness(0.55) saturate(0.6);
+  }
+
+  // рынок: полосатые торговые навесы по стенам
+  &--market &__wall {
+    background-image:
+      linear-gradient($wall-shade, $wall-shade),
+      repeating-linear-gradient(90deg, #fef3c7 0 10px, #dc2626 10px 20px);
+  }
+
+  &--market &__wall--right {
+    background-image:
+      linear-gradient($wall-shade-dark, $wall-shade-dark),
+      repeating-linear-gradient(90deg, #fef3c7 0 10px, #dc2626 10px 20px);
   }
 
   // настил моста: доски на всю площадь верха

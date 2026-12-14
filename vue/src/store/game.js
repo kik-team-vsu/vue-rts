@@ -110,6 +110,8 @@ export default {
         dispatch('events/clear', null, { root: true })
         dispatch('construction/cancel', null, { root: true })
         commit(MUTATIONS.START_SCENARIO, scenario)
+        // туман войны: вся карта закрыта, открыт только стартовый обзор групп
+        dispatch('fog/reset', null, { root: true })
       }
     },
     openMenu: ({ commit, dispatch }) => {

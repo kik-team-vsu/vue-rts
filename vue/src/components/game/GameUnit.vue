@@ -2,7 +2,7 @@
 <template>
   <div
       class="game-unit"
-      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining, 'game-unit--ranged': isRanged }]"
+      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining, 'game-unit--ranged': isRanged, 'game-unit--hidden': hidden }]"
       :style="style"
       @mousedown.left.stop="(event) => pushEmit(event)">
     <!-- плавающие суда стоят прямо в воде: у них нет тени на воде -->
@@ -146,38 +146,27 @@ import { BOAT_DIMS, WARSHIP_DIMS, vesselGeometry } from '@/game/vessel'
 import { buildIsoCube } from '@/game/cube'
 import type { ResourceType, Unit, UnitType } from '@/game/types'
 
-// Юнит: у пеших - человечек, у водных - лодка или корабль; точка position - центр на воде.
-// Компонент только рисует: данные юнита приходят из стора world через GameField и не меняются здесь
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   unit: Unit
   type: UnitType
   selected: boolean
-}>()
+  hidden?: boolean
+}>(), { hidden: false })
 
 const store = useStore()
 const nationColor = computed<string>(() => store.getters['nations/getColor'](props.unit.group))
 
-// Судно на прямоугольнике моста проходит под настилом: z-index 1 ниже слоя мостов
-// (z-index 2 в GameField). Пешие ходят по настилу и остаются выше него
 const underBridge = computed(() => props.type.terrain === 'water' &&
   bridgesOf(store.getters['world/getObjects'])
     .some((bridge) => overlaps(unitFootprint(props.unit), bridge)))
 
-// Событие для родителя (GameField): если на юнита кликнули, его надо выбрать
-// С зажатым shift юнит добавляется к выбору или убирается из него
 const emit = defineEmits<{ select: [additive: boolean] }>()
 const pushEmit = (event: MouseEvent) => emit('select', event.shiftKey)
 
-// Ожидание свободного пути сохраняет цель, но не включает анимацию ходьбы
 const walking = computed(() => !!props.unit.target && !!props.unit.path?.length && !props.unit.blockedFor)
-
-// Атака: юнит в режиме атаки и дошёл до цели (приказ движения снят), стоит и бьёт
 const attacking = computed(() => !!props.unit.isAttacking && !props.unit.target)
-
-// Добыча: рабочий стоит у месторождения и машет молотком
 const mining = computed(() => !!props.unit.isMining)
 
-// цвет груза - цвет ресурса, который несёт рабочий; без груза узелка нет
 const CARGO_COLORS: Record<ResourceType, string> = {
   wood: '#a16207',
   stone: '#e5e7eb',
@@ -185,28 +174,14 @@ const CARGO_COLORS: Record<ResourceType, string> = {
   gold: '#fde047',
 }
 const cargoColor = computed(() => (props.unit.cargoType ? CARGO_COLORS[props.unit.cargoType] : ''))
-
-// Темп удара из attackSpeed: период одного замаха в секундах
 const strikePeriod = computed(() => (props.type.attackSpeed > 0 ? 1 / props.type.attackSpeed : 1))
-
-// Как рисовать юнит: по умолчанию человечек, у лодок и кораблей - свой силуэт
 const shape = computed(() => props.type.shape ?? 'human')
-
-// модификатор формы на корне: анимации судов вешаются на класс game-unit--boat/--warship
 const shapeClass = computed(() => (shape.value === 'human' ? null : `game-unit--${shape.value}`))
-
-// инструмент в руке: молоток у рабочего, топор у воина; без поля рука пустая
 const weapon = computed(() => props.type.weapon)
 
 const isRanged = computed(() => props.type.combatType === 'ranged')
-
-// Полоска жизней у больших кораблей шире, у пехоты остаётся прежней
 const barWidth = computed(() => Math.round(Math.min(84, Math.max(36, props.type.width * 0.6))))
-
-// Курс судна в мировых радианах: 0 - нос в +x мира. Стоящее судно сохраняет последний курс
 const facing = computed(() => props.unit.facing ?? Math.PI / 4)
-
-// Куб туловища и куб головы пешего юнита
 const bodyCube = computed(() => {
   const size = Math.round(props.type.width * 0.65)
   const height = Math.round(props.type.height * 0.48)
@@ -274,12 +249,16 @@ const style = computed(() => {
 <style scoped lang="scss">
 @use '@/assets/styles/mixins' as *;
 
-// углы шага ног для двух кадров анимации
 $leg-step: 25deg;
 
 .game-unit {
   position: absolute;
   cursor: pointer;
+
+  &--hidden {
+    visibility: hidden;
+    pointer-events: none;
+  }
 
   &__shadow {
     position: absolute;

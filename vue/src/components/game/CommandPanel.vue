@@ -44,6 +44,7 @@
       <div class="command-panel__hint">ЛКМ — построить<br>ПКМ или Esc — отменить</div>
       <button class="command-panel__button command-panel__button--cancel" @click="cancelBuilding">Отмена</button>
     </template>
+    <MarketPanel v-if="selectedMarket" :key="selectedMarket.id" :market="selectedMarket" />
     <button
         v-for="command in commands"
         :key="command.id"
@@ -72,7 +73,9 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { COMMANDS, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
+import MarketPanel from './MarketPanel.vue'
 import { getBuildingType } from '@/game/building'
+import { isMarket } from '@/game/market'
 import { canAfford, emptyStock } from '@/game/mining'
 import type { Command, Nation, ProductionJob, ResourceCost, ResourceType, StaticObject, Unit } from '@/game/types'
 
@@ -126,6 +129,11 @@ const isBuildingAtLimit = (typeId: string) => {
 }
 const selectedUnits = computed(() => store.getters['selection/getSelectedUnits'])
 const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
+
+const selectedMarket = computed<StaticObject | null>(() => {
+  const building = selected.value
+  return building && !('target' in building) && isMarket(building) ? building : null
+})
 
 // Задание производства выбранного здания
 const production = computed<ProductionJob | null>(() => {
@@ -336,4 +344,3 @@ const run = (command: Command) => {
   }
 }
 </style>
-

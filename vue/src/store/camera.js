@@ -35,9 +35,11 @@ export default {
     },
   },
   actions: {
-    // сдвиг на заданное число пикселей (перетаскивание колёсиком)
     moveBy: ({ state, commit }, delta) => {
       commit(MUTATIONS.SET_POSITION, clampCamera({ x: state.x + delta.x, y: state.y + delta.y }))
+    },
+    centerOn: ({ commit }, worldPoint) => {
+      commit(MUTATIONS.SET_POSITION, clampCamera(worldToScreen(worldPoint)))
     },
     setEdgeScroll: ({ state, commit }, direction) => {
       if (state.edgeScroll.x !== direction.x || state.edgeScroll.y !== direction.y) {

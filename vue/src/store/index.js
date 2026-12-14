@@ -8,6 +8,7 @@ import engine from './engine'
 import construction from './construction'
 import stats from './stats'
 import nations from './nations'
+import fog from './fog'
 
 export default createStore({
   modules: {
@@ -20,5 +21,6 @@ export default createStore({
     construction,
     stats,
     nations,
+    fog,
   },
 })

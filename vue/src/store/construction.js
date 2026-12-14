@@ -2,6 +2,7 @@ import { PLAYER_GROUP } from '@/game/config'
 import { screenToWorld } from '@/game/coords'
 import { getBuildingPlacement, getBuildingType } from '@/game/building'
 import { canAfford } from '@/game/mining'
+import { staticFootprint } from '@/game/spatial'
 
 export default {
   namespaced: true,
@@ -25,6 +26,11 @@ export default {
         y: state.cursor.y - state.viewport.height / 2 + rootState.camera.y,
       })
       const placement = getBuildingPlacement(rootState.world, state.typeId, point)
+      // Туман войны: строить можно только на земле, которую группа уже разведала
+      if (placement?.valid && !rootGetters['fog/isAreaExplored'](state.group,
+          staticFootprint({ id: 0, type: state.typeId, group: state.group, position: placement.position }))) {
+        return { ...placement, valid: false, reason: 'Неразведанная территория' }
+      }
       // Лимит зданий этого типа у выбранной группы достигнут: место считаем невалидным
       if (placement && getters.getType &&
           rootGetters['world/countObjectsOfType'](state.group, state.typeId) >= getters.getType.maxPerGroup) {
