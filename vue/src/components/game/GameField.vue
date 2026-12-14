@@ -15,6 +15,9 @@
     <div class="screen-view__world" :style="worldStyle">
       <GameGround />
 
+      <!-- Туман войны: закрывает землю; объекты и юниты рисуются поверх по правилам видимости -->
+      <FogOverlay />
+
       <div class="screen-view__layer screen-view__layer--objects">
         <!-- Уничтоженный объект не пропадает сразу, а проигрывает анимацию destroy -->
         <TransitionGroup name="destroy">
@@ -59,6 +62,7 @@
             :unit="u"
             :type="UNIT_TYPES[u.type]"
             :selected="selectedIds.includes(u.id)"
+            :hidden="!isUnitVisible(u)"
             @select="(additive) => selectUnit(u.id, additive)"/>
       </TransitionGroup>
 
@@ -91,6 +95,7 @@ import GameStaticObject from './GameStaticObject.vue'
 import GameUnit from './GameUnit.vue'
 import UnitOrders from './UnitOrders.vue'
 import BuildingPreview from './BuildingPreview.vue'
+import FogOverlay from './FogOverlay.vue'
 import type { BuildingPlacement } from '@/game/building'
 import { CAMERA, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import { lineStyle, screenToWorld, worldToScreen } from '@/game/coords'
@@ -111,12 +116,18 @@ let dragLast: Point = { x: 0, y: 0 }
 // Игровой логики здесь нет: элементы карты, события и камера живут в сторе, а рисуют их дочерние компоненты.
 // Объекты и юниты передаются пропсами: уничтоженный объект ещё проигрывает анимацию destroy со своими последними данными
 const store = useStore()
-// Объекты по слоям: мосты рисуются своим слоем выше судов под настилом (см. screen-view__layer--bridges)
+// Объекты по слоям: мосты рисуются своим слоем выше судов под настилом (см. screen-view__layer--bridges).
+// Туман войны (стор fog): рисуются свои объекты и чужие в обзоре группы
+const displayObjects = computed<StaticObject[]>(() => store.getters['fog/getDisplayObjects'])
 const staticObjects = computed<StaticObject[]>(() =>
-    store.getters['world/getObjects'].filter((o: StaticObject) => !OBJECT_TYPES[o.type]?.passable))
+    displayObjects.value.filter((o) => !OBJECT_TYPES[o.type]?.passable))
 const bridges = computed<StaticObject[]>(() =>
-    store.getters['world/getObjects'].filter((o: StaticObject) => OBJECT_TYPES[o.type]?.passable))
+    displayObjects.value.filter((o) => OBJECT_TYPES[o.type]?.passable))
+// Юниты рисуются все, но чужие вне обзора скрыты (hidden): иначе уход в туман
+// проигрывал бы анимацию уничтожения
 const units = computed<Unit[]>(() => store.getters['world/getUnits'])
+const isUnitVisible = computed<(unit: Unit) => boolean>(() => store.getters['fog/isUnitVisible'])
+const visibleUnits = computed<Unit[]>(() => units.value.filter((u) => isUnitVisible.value(u)))
 const selectedIds = computed<number[]>(() => store.getters['selection/getSelectedIds'])
 // Месторождения, на которые есть приказ добычи: рамка как у выделенных
 const minedIds = computed<Set<number>>(() => new Set(
@@ -156,10 +167,14 @@ const worldStyle = computed(() => ({
 // Цели может уже не быть - тогда атакующий скоро выйдет из режима атаки
 const attacks = computed(() => {
   const result = []
-  for (const unit of units.value) {
+  for (const unit of visibleUnits.value) {
     if (unit.isAttacking && unit.targetId != null) {
       const target = store.getters['world/getById'](unit.targetId)
-      if (target) {
+      // цель в тумане не выдаём: линия только между видимыми
+      const targetVisible = target && (target.type in UNIT_TYPES
+        ? isUnitVisible.value(target)
+        : store.getters['fog/isObjectVisible'](target))
+      if (target && targetVisible) {
         const from = worldToScreen(unit.position)
         const to = worldToScreen(target.position)
         result.push({
@@ -360,7 +375,7 @@ const finishSelect = () => {
     return
   }
   // кто попал в рамку на экране, решает spatial; здесь только отдаём выбранные id
-  const ids = unitIdsInsideBox(units.value, box, camera.value, {
+  const ids = unitIdsInsideBox(visibleUnits.value, box, camera.value, {
     width: screenView.value.clientWidth,
     height: screenView.value.clientHeight,
   })

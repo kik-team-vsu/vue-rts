@@ -2,7 +2,7 @@
 <template>
   <div
       class="game-unit"
-      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining, 'game-unit--ranged': isRanged }]"
+      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining, 'game-unit--ranged': isRanged, 'game-unit--hidden': hidden }]"
       :style="style"
       @mousedown.left.stop="(event) => pushEmit(event)">
     <!-- плавающие суда стоят прямо в воде: у них нет тени на воде -->
@@ -110,11 +110,13 @@ import type { ResourceType, Unit, UnitType } from '@/game/types'
 
 // Юнит: у пеших - человечек, у водных - лодка или корабль; точка position - центр на воде.
 // Компонент только рисует: данные юнита приходят из стора world через GameField и не меняются здесь
-const props = defineProps<{
+// hidden - чужой юнит вне обзора (туман войны): остаётся в DOM, но не виден и не кликается
+const props = withDefaults(defineProps<{
   unit: Unit
   type: UnitType
   selected: boolean
-}>()
+  hidden?: boolean
+}>(), { hidden: false })
 
 const store = useStore()
 
@@ -227,6 +229,12 @@ $leg-step: 25deg;
 .game-unit {
   position: absolute;
   cursor: pointer;
+
+  // чужой юнит в тумане войны
+  &--hidden {
+    visibility: hidden;
+    pointer-events: none;
+  }
 
   &__shadow {
     position: absolute;

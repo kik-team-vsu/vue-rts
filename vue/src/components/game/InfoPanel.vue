@@ -15,11 +15,13 @@
         <div v-if="unitCargo">Груз: {{ unitCargo }}</div>
         <div>Скорость: {{ unitSpeed }}</div>
         <div>Местность: {{ unitTerrain }}</div>
+        <div>Обзор: {{ vision }}</div>
         <div>{{ unitAction }}</div>
       </template>
       <template v-else-if="buildingType">
         <div>Жизни: {{ selected.hp }} / {{ buildingType.maxHp }}</div>
         <div>Размер: {{ buildingType.size }}×{{ buildingType.size }}</div>
+        <div>Обзор: {{ vision }}</div>
         <div v-if="buildingType.market">Обмен ресурсов, комиссия {{ marketFee }}%</div>
         <!-- склад хранит запас ресурсов своей группы, рынок торгует из него же -->
         <template v-if="buildingType.storage || buildingType.market">
@@ -46,6 +48,7 @@
         <div>ПКМ по месторождению — рабочий добывает и возит на склад</div>
         <div>Shift + ПКМ — добавить точку в очередь</div>
       <div>Зажать ПКМ — вести юнитов за курсором</div>
+      <div>Туман войны: карта открывается в радиусе обзора</div>
       <div>Курсор к краю экрана — камера</div>
       <div>Зажать колёсико — двигать камеру</div>
     </template>
@@ -56,6 +59,7 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
+import { visionOf } from '@/game/fog'
 import { MARKET_FEE } from '@/game/market'
 import type { GameEvent, StaticObject, Unit } from '@/game/types'
 
@@ -147,6 +151,9 @@ const stock = computed(() => {
 })
 
 const marketFee = Math.round(MARKET_FEE * 100)
+
+// радиус обзора (туман войны) выбранного юнита или здания
+const vision = computed(() => (selected.value ? visionOf(selected.value) : 0))
 
 const groupName = computed(() => {
   if (selected.value && selected.value.group > 0) {

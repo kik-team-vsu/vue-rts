@@ -70,6 +70,8 @@ export default {
           dispatch('world/updateProduction', secondsPassed, { root: true })
           // строительство зданий: время заданий идёт, готовые снимаются
           dispatch('world/updateConstruction', secondsPassed, { root: true })
+          // туман войны: обзор групп по итогам кадра (кто где стоит, какие здания живы)
+          dispatch('fog/update', null, { root: true })
     },
   },
 }

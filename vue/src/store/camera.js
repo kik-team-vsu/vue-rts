@@ -39,6 +39,10 @@ export default {
     moveBy: ({ state, commit }, delta) => {
       commit(MUTATIONS.SET_POSITION, clampCamera({ x: state.x + delta.x, y: state.y + delta.y }))
     },
+    // поставить камеру так, чтобы точка мира была в центре экрана
+    centerOn: ({ commit }, worldPoint) => {
+      commit(MUTATIONS.SET_POSITION, clampCamera(worldToScreen(worldPoint)))
+    },
     setEdgeScroll: ({ state, commit }, direction) => {
       if (state.edgeScroll.x !== direction.x || state.edgeScroll.y !== direction.y) {
         commit(MUTATIONS.SET_EDGE_SCROLL, direction)
