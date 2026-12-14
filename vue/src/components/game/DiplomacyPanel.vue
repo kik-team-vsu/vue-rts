@@ -2,8 +2,8 @@
   <section class="diplomacy" aria-label="Дипломатия">
     <label>
       Вести переговоры от имени
-      <select v-model="selected" @change="message = ''">
-        <option v-for="nation in nations" :key="nation.id" :value="nation.id">
+      <select v-model="selected" class="diplomacy__field" @change="message = ''">
+        <option v-for="nation in nations" :key="nation.id" :value="nation.id" class="diplomacy__option">
           {{ nation.name }} · {{ strength(nation.id) }}
         </option>
       </select>
@@ -15,7 +15,7 @@
         {{ nation.name }} · {{ strength(nation.id) }}
         <div class="diplomacy__hint">{{ allied(nation.id) ? 'Союз' : 'Война' }}</div>
       </div>
-      <button :disabled="paused" @mousedown.prevent @click="negotiate(nation)">
+      <button class="diplomacy__button" :disabled="paused" @mousedown.prevent @click="negotiate(nation)">
         {{ allied(nation.id) ? 'Объявить войну' : 'Предложить союз' }}
       </button>
     </div>
@@ -97,7 +97,8 @@ const negotiate = async (nation: Nation) => {
     border-radius: 50%;
   }
 
-  select, button {
+  &__field,
+  &__button {
     max-width: 100%;
     padding: 6px 10px;
     border: 1px solid #ffffff60;
@@ -107,17 +108,19 @@ const negotiate = async (nation: Nation) => {
     cursor: pointer;
   }
 
-  option {
+  &__option {
     background: #222;
   }
 
-  button:hover {
-    background: $panel-background-hover;
-  }
+  &__button {
+    &:hover {
+      background: $panel-background-hover;
+    }
 
-  button:disabled {
-    opacity: 0.6;
-    cursor: default;
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
   }
 
   [role="status"]:empty {
