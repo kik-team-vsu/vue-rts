@@ -69,9 +69,9 @@ export default {
     cancel: ({ commit }) => commit('SET_TYPE', null),
     setCursor: ({ commit }, point) => commit('SET_CURSOR', point),
     setViewport: ({ commit }, size) => commit('SET_VIEWPORT', size),
-    // Выбор группы для строительства: только целые положительные номера
-    setGroup: ({ commit }, group) => {
-      if (!Number.isInteger(group) || group <= 0) {
+    // Строить можно только от имени нации текущего сценария
+    setGroup: ({ commit, rootGetters }, group) => {
+      if (!rootGetters['nations/getById'](group)) {
         return
       }
       commit('SET_GROUP', group)

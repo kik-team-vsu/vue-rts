@@ -40,3 +40,26 @@ export const lineStyle = (from: Point, to: Point) => {
     transform: `rotate(${Math.atan2(dy, dx)}rad)`,
   }
 }
+
+export const DIRECTIONS_COUNT = 8
+export const DIRECTION_STEP = (Math.PI * 2) / DIRECTIONS_COUNT
+
+export const snapTo8Directions = (angle: number): number =>
+    Math.round(angle / DIRECTION_STEP) * DIRECTION_STEP
+
+const DIRECTION_NAMES: Record<number, string> = {
+  0: 'Юго-восток',
+  1: 'Юг',
+  2: 'Юго-запад',
+  3: 'Запад',
+  4: 'Северо-запад',
+  5: 'Север',
+  6: 'Северо-восток',
+  7: 'Восток',
+}
+
+// Название направления на экране по мировому углу facing
+export const directionName = (facing: number): string => {
+  const index = ((Math.round(facing / DIRECTION_STEP) % DIRECTIONS_COUNT) + DIRECTIONS_COUNT) % DIRECTIONS_COUNT
+  return DIRECTION_NAMES[index]
+}

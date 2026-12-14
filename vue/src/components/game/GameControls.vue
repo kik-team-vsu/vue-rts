@@ -50,7 +50,10 @@
           <option v-for="group in fogGroups" :key="group" :value="group">Туман: группа {{ group }}</option>
           <option value="off">Туман: выключен</option>
         </select>
-        <button class="game-controls__button" @mousedown.prevent @click="() => showStats = !showStats">Статистика</button>
+        <button v-if="!isGameOver" class="game-controls__button" :aria-expanded="panel === 'diplomacy'"
+            @mousedown.prevent @click="togglePanel('diplomacy')">Дипломатия</button>
+        <button v-if="!isGameOver" class="game-controls__button" :aria-expanded="panel === 'stats'"
+            @mousedown.prevent @click="togglePanel('stats')">Статистика</button>
         <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => togglePause()">
           {{ paused ? 'Продолжить' : 'Пауза' }}
         </button>
@@ -60,13 +63,14 @@
 
       <div v-if="paused && !isGameOver" class="game-controls__banner">Пауза</div>
 
-      <div v-if="showStats && !isGameOver" class="game-controls__stats">
-        <GameStats />
+      <div v-if="panel && !isGameOver" class="game-controls__stats">
+        <DiplomacyPanel v-if="panel === 'diplomacy'" />
+        <GameStats v-else />
       </div>
 
       <div v-if="isGameOver" class="game-controls__banner game-controls__banner--menu">
         <div>Игра окончена</div>
-        <div v-if="winner">Победила группа {{ winner }}</div>
+        <div v-if="winner">Победила нация: {{ winnerName }}</div>
         <div v-else>{{ modeInfo.drawText }}</div>
         <GameStats />
         <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Начать заново</button>
@@ -81,6 +85,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStore } from 'vuex'
 import { SCENARIOS } from '@/game/scenarios'
 import GameStats from '@/components/game/GameStats.vue'
+import DiplomacyPanel from '@/components/game/DiplomacyPanel.vue'
 import { GAME_MODES, RESOURCE_NAMES, getModeInfo } from '@/game/modes'
 import { GROUP_PALETTE } from '@/game/config'
 import type { EconomyGoal, GameMode } from '@/game/modes'
@@ -88,7 +93,11 @@ import type { ResourceType } from '@/game/types'
 
 const store = useStore()
 const scenarios = SCENARIOS
-const showStats = ref(false)
+type Panel = 'stats' | 'diplomacy'
+const panel = ref<Panel | null>(null)
+const togglePanel = (name: Panel) => {
+  panel.value = panel.value === name ? null : name
+}
 const modes = GAME_MODES
 const resourceNames = RESOURCE_NAMES
 const started = computed<boolean>(() => store.getters['game/getStarted'])
@@ -103,6 +112,7 @@ const modeLabel = computed(() => mode.value === 'economy'
   ? `${modeInfo.value.name} (${RESOURCE_NAMES[goal.value.resource]} ${goal.value.amount})`
   : modeInfo.value.name)
 const winner = computed<number | null>(() => store.getters['game/getWinner'])
+const winnerName = computed<string>(() => winner.value === null ? '' : store.getters['nations/getName'](winner.value))
 
 const togglePause = () => {
   store.dispatch('game/togglePause')
@@ -138,14 +148,19 @@ const changeAmount = (e: Event) => {
 }
 
 const startScenario = (id: string) => {
+  panel.value = null
   store.dispatch('game/loadScenario', id)
 }
 
 const openMenu = () => {
+  panel.value = null
   store.dispatch('game/openMenu')
 }
 
 const onKeyDown = (e: KeyboardEvent) => {
+  if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLButtonElement) {
+    return
+  }
   if (e.code === 'Space' && !e.repeat && started.value && !isGameOver.value) {
     e.preventDefault()
     togglePause()
@@ -170,9 +185,11 @@ onUnmounted(() => {
   pointer-events: none;
 
   &__bar {
-    position: absolute;
-    top: 20px;
-    right: 20px;
+    margin: 20px 20px 0 auto;
+    width: fit-content;
+    max-width: calc(100% - 40px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
     display: flex;
     gap: 8px;
     pointer-events: auto;
@@ -212,9 +229,8 @@ onUnmounted(() => {
   }
 
   &__stats {
-    position: absolute;
-    top: 70px;
-    right: 20px;
+    margin: 16px 20px 0 auto;
+    width: fit-content;
     padding: 10px 14px;
     border-radius: $banner-radius;
     background: $banner-background;

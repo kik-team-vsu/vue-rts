@@ -15,6 +15,7 @@
         <div v-if="unitCargo">Груз: {{ unitCargo }}</div>
         <div>Скорость: {{ unitSpeed }}</div>
         <div>Местность: {{ unitTerrain }}</div>
+        <div>Направление: {{ unitDirection }}</div>
         <div>Обзор: {{ vision }}</div>
         <div>{{ unitAction }}</div>
       </template>
@@ -25,7 +26,7 @@
         <div v-if="buildingType.market">Обмен ресурсов, комиссия {{ marketFee }}%</div>
         <!-- склад хранит запас ресурсов своей группы, рынок торгует из него же -->
         <template v-if="buildingType.storage || buildingType.market">
-          <div>Запас группы:</div>
+          <div>Запас нации:</div>
           <div v-for="(name, resource) in RESOURCE_NAMES" :key="resource">{{ name }}: {{ stock[resource] }}</div>
         </template>
       </template>
@@ -59,6 +60,7 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
+import { directionName } from '@/game/coords'
 import { visionOf } from '@/game/fog'
 import { MARKET_FEE } from '@/game/market'
 import type { GameEvent, StaticObject, Unit } from '@/game/types'
@@ -66,6 +68,12 @@ import type { GameEvent, StaticObject, Unit } from '@/game/types'
 const store = useStore()
 const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
 const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
+
+const unitDirection = computed(() => {
+  if (unit.value) {
+    return directionName(unit.value.facing ?? Math.PI / 4)
+  }
+})
 
 const unit = computed(() => {
   const selectedObject = selected.value
@@ -156,8 +164,8 @@ const marketFee = Math.round(MARKET_FEE * 100)
 const vision = computed(() => (selected.value ? visionOf(selected.value) : 0))
 
 const groupName = computed(() => {
-  if (selected.value && selected.value.group > 0) {
-    return 'Группа: ' + selected.value.group
+  if (selected.value) {
+    return store.getters['nations/getName'](selected.value.group)
   }
   return 'Нейтральный'
 })

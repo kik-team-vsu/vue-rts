@@ -1,5 +1,7 @@
 import START_UNITS, {OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
+import {snapTo8Directions} from '@/game/coords'
 import {SCENARIOS} from '@/game/scenarios'
+import {getScenarioNations} from '@/game/nations'
 import {advanceUnits, orderUnit} from '@/game/movement'
 import {getBuildingError, getBuildingType} from '@/game/building'
 import {bridgesOf, buildTerrainMap, isFootprintTerrainPassable} from '@/game/terrain'
@@ -76,6 +78,7 @@ const makeSpawnedUnit = (state, building, unitType) => {
         hp: unitStats.maxHp,
         position: building.position,
         target: null,
+        facing: Math.PI / 4,
     }
     // Ищем от центра здания: первое свободное место окажется вплотную к нему
     const position = findNearestFreePosition(state, unitFootprint(unit), {
@@ -142,10 +145,8 @@ export default {
             state.production = []
             state.constructions = []
             state.resources = {}
-            for (const item of [...state.objects, ...state.units]) {
-                if (item.group > 0 && !(item.group in state.resources)) {
-                    state.resources[item.group] = {...START_RESOURCES}
-                }
+            for (const nation of getScenarioNations(scenario)) {
+                state.resources[nation.id] = {...START_RESOURCES}
             }
         },
         // Повторная проверка при добавлении: после превью место мог занять юнит
@@ -198,6 +199,14 @@ export default {
             if (unit) {
                 unit.target = null
                 unit.path = null
+                if (unit.targetId !== null && unit.targetId !== undefined) {
+                    const goal = state.units.find((u) => u.id === unit.targetId) ?? state.objects.find((o) => o.id === unit.targetId)
+                    if (goal) {
+                        const angle = Math.atan2(goal.position.y - unit.position.y, goal.position.x - unit.position.x)
+                        const isVessel = UNIT_TYPES[unit.type].shape === 'boat' || UNIT_TYPES[unit.type].shape === 'warship'
+                        unit.facing = isVessel ? angle : snapTo8Directions(angle)
+                    }
+                }
             }
         },
         // Выходим из режима атаки: цель умерла или отменена другим приказом
@@ -304,6 +313,9 @@ export default {
         // Возвращает true при добавлении и false при отказе (для спавна и стройки)
         addObject: ({state, commit, rootState, rootGetters}, payload) => {
             if (!isActive(rootState, rootGetters) || !payload || !canAddObject(state, payload)) {
+              return false
+            }
+            if (payload.object.group > 0 && !rootGetters['nations/getById'](payload.object.group)) {
               return false
             }
             commit(MUTATIONS.ADD_OBJECT, payload)

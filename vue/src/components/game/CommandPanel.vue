@@ -8,17 +8,19 @@
     <div class="command-panel__title">Строительство</div>
     <div class="command-panel__groups">
       <button
-          v-for="group in groups"
-          :key="group"
+          v-for="nation in nations"
+          :key="nation.id"
           class="command-panel__group"
-          :aria-pressed="selectedGroup === group"
-          :style="{ backgroundColor: groupColor(group) }"
-          :title="groupTitle(group)"
+          :aria-pressed="selectedGroup === nation.id"
+          :aria-label="nation.name"
+          :style="{ backgroundColor: nation.color }"
+          :title="nation.name"
           @mousedown.prevent
-          @click="chooseGroup(group)">
-        {{ group }}
+          @click="chooseGroup(nation.id)">
+        {{ nation.id }}
       </button>
     </div>
+    <div class="command-panel__hint">Нация: {{ selectedNationName }}</div>
     <div class="command-panel__buildings">
       <button
           v-for="building in buildings"
@@ -70,12 +72,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import { COMMANDS, GROUP_PALETTE, OBJECT_TYPES, UNIT_TYPES, PLAYER_GROUP, groupColor } from '@/game/config'
+import { COMMANDS, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import MarketPanel from './MarketPanel.vue'
 import { getBuildingType } from '@/game/building'
 import { isMarket } from '@/game/market'
 import { canAfford, emptyStock } from '@/game/mining'
-import type { Command, ProductionJob, ResourceCost, ResourceType, StaticObject, Unit } from '@/game/types'
+import type { Command, Nation, ProductionJob, ResourceCost, ResourceType, StaticObject, Unit } from '@/game/types'
 
 const store = useStore()
 const isRunning = computed<boolean>(() => store.getters['game/isRunning'])
@@ -88,11 +90,11 @@ const buildings = Object.keys(OBJECT_TYPES).flatMap((id) => {
 const startBuilding = (typeId: string) => store.dispatch('construction/start', typeId)
 const cancelBuilding = () => store.dispatch('construction/cancel')
 
-// Группа, от имени которой строятся здания: по кнопке на каждый цвет палитры
+// Нация, от имени которой строятся здания
 const selectedGroup = computed<number>(() => store.getters['construction/getGroup'])
-const groups = GROUP_PALETTE.map((_, index) => index + 1)
+const nations = computed<Nation[]>(() => store.getters['nations/getAll'])
+const selectedNationName = computed<string>(() => store.getters['nations/getName'](selectedGroup.value))
 const chooseGroup = (group: number) => store.dispatch('construction/setGroup', group)
-const groupTitle = (group: number) => group === PLAYER_GROUP ? `Группа ${group} (игрок)` : `Группа ${group}`
 
 const RESOURCE_SHORT: Record<ResourceType, string> = {
   wood: 'дерево',
@@ -239,13 +241,14 @@ const run = (command: Command) => {
 
   &__groups {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
 
-  // Кнопка выбора группы: цвет группы из палитры, выбранная обведена кольцом
+  // Цвет нации из сценария, выбранная обведена кольцом
   &__group {
-    width: 26px;
-    padding: 4px 0;
+    min-width: 26px;
+    padding: 4px 6px;
     border: 0;
     border-radius: $button-radius;
     color: $panel-text-color;
