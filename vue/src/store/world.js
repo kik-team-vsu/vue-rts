@@ -1,5 +1,5 @@
 
-import START_UNITS, {MAP, OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
+//import START_UNITS, {MAP, OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
 import {MAP, OBJECT_TYPES, START_RESOURCES, UNIT_TYPES} from '@/game/config'
 import {snapTo8Directions} from '@/game/coords'
 import {SCENARIOS} from '@/game/scenarios'
