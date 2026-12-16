@@ -5,6 +5,12 @@ export interface Point {
   y: number
 }
 
+export interface Nation {
+  id: number // совпадает с group у объектов и юнитов
+  name: string
+  color: string
+}
+
 // тип местности; горы непроходимы для всех юнитов
 export type TerrainType = 'land' | 'water' | 'mountain'
 
@@ -45,6 +51,8 @@ export interface ObjectType {
   resourceAmount?: number // начальный запас ресурса в месторождении
   shape?: 'grove' | 'rocks' // как рисовать месторождение: роща деревьев или куча камней
   storage?: boolean      // true — склад: рабочие группы привозят сюда добытый ресурс
+  market?: boolean       // true — рынок: группа меняет здесь одни ресурсы на другие с комиссией
+  vision?: number        // радиус обзора в мировых пикселях от центра (туман войны); у нейтральных объектов обзора нет
 }
 
 // Здание: квадрат size × size клеток
@@ -108,13 +116,17 @@ export interface StaticObject extends GameObject {
   amount?: number // оставшийся запас ресурса месторождения
 }
 
+// Объект на карте глазами группы (туман войны): fogged - сейчас его не видно,
+export interface DisplayObject extends StaticObject {
+  fogged?: boolean
+  constructing?: boolean
+}
+
 // Движущийся объект (юнит)
 export interface Unit extends GameObject {
   type: string // из UNIT_TYPES
   hp: number
-  // Маршрут, проложенный событием move (стор events): куда юнит идёт сейчас, null у стоящего.
-  // Сам приказ хранится в событии, здесь только состояние движения
-  target: Point | null
+  target: Point | null // Маршрут, проложенный событием move (стор events): куда юнит идёт сейчас, null у стоящего.
   path?: Point[] | null // точки пути в обход препятствий, последняя совпадает с target
   blockedFor?: number // время ожидания до повторного поиска пути, секунды
   targetId?: number | null // цель атаки (id юнита или здания), null - обычное движение
@@ -156,6 +168,7 @@ export interface Scenario {
   id: string
   name: string
   size?: number // количество клеток на сторону карты
+  nations?: Nation[] // без списка нации определяются по стартовым объектам
   objects: StaticObject[]
   units: Unit[]
   terrain: TerrainZone[] // зоны местности этого сценария в клетках; [] - чистая суша

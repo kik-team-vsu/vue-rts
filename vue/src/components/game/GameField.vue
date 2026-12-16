@@ -15,65 +15,75 @@
     <div class="screen-view__world" :style="worldStyle">
       <GameGround />
 
-      <div class="screen-view__layer screen-view__layer--objects">
-        <!-- Уничтоженный объект не пропадает сразу, а проигрывает анимацию destroy -->
+      <!-- В меню за местностью ничего не видно: объекты и юниты появятся после выбора сценария -->
+      <template v-if="started">
+        <!-- Туман войны: закрывает землю; объекты и юниты рисуются поверх по правилам видимости -->
+        <FogOverlay />
+
+        <div class="screen-view__layer screen-view__layer--objects">
+          <!-- Уничтоженный объект не пропадает сразу, а проигрывает анимацию destroy -->
+          <TransitionGroup name="destroy">
+            <GameStaticObject
+                v-for="o in staticObjects"
+                :key="o.id"
+                :object="o"
+                :type="OBJECT_TYPES[o.type]"
+                :selected="selectedIds.includes(o.id) || minedIds.has(o.id)"
+                :fogged="!!o.fogged"
+                :remembered-constructing="!!o.constructing"
+                @select="selectObject(o)"/>
+          </TransitionGroup>
+        </div>
+
+        <!-- Настилы мостов -->
+        <div class="screen-view__layer screen-view__layer--bridges">
+          <TransitionGroup name="destroy">
+            <GameStaticObject
+                v-for="o in bridges"
+                :key="o.id"
+                :object="o"
+                :type="OBJECT_TYPES[o.type]"
+                :selected="selectedIds.includes(o.id)"
+                :fogged="!!o.fogged"
+                :remembered-constructing="!!o.constructing"
+                @select="selectObject(o)"/>
+          </TransitionGroup>
+        </div>
+
+        <!-- Приказы выбранных юнитов: путь и точка назначения -->
+        <UnitOrders />
+
+        <!-- Кто кого атакует: линия от атакующего к текущей позиции цели -->
+        <div
+            v-for="attack in attacks"
+            :key="'attack-line-' + attack.id"
+            class="screen-view__attack-line"
+            :style="attack.lineStyle" />
+
         <TransitionGroup name="destroy">
-          <GameStaticObject
-              v-for="o in staticObjects"
-              :key="o.id"
-              :object="o"
-              :type="OBJECT_TYPES[o.type]"
-              :selected="selectedIds.includes(o.id) || minedIds.has(o.id)"
-              @select="select(o.id)"/>
+          <GameUnit
+              v-for="u in units"
+              :key="u.id"
+              :unit="u"
+              :type="UNIT_TYPES[u.type]"
+              :selected="selectedIds.includes(u.id)"
+              :hidden="!isUnitVisible(u)"
+              @select="(additive) => selectUnit(u.id, additive)"/>
         </TransitionGroup>
-      </div>
 
-      <!-- Настилы мостов: отдельный слой между судами, проходящими под мостом,
-           и юнитами на настиле (z-index слоёв - в стилях ниже) -->
-      <div class="screen-view__layer screen-view__layer--bridges">
-        <TransitionGroup name="destroy">
-          <GameStaticObject
-              v-for="o in bridges"
-              :key="o.id"
-              :object="o"
-              :type="OBJECT_TYPES[o.type]"
-              :selected="selectedIds.includes(o.id)"
-              @select="select(o.id)"/>
-        </TransitionGroup>
-      </div>
+        <div
+            v-for="attack in attacks"
+            :key="'attack-mark-' + attack.id"
+            class="screen-view__attack-mark"
+            :style="attack.markStyle" />
 
-      <!-- Приказы выбранных юнитов: путь и точка назначения -->
-      <UnitOrders />
-
-      <!-- Кто кого атакует: линия от атакующего к текущей позиции цели -->
-      <div
-          v-for="attack in attacks"
-          :key="'attack-line-' + attack.id"
-          class="screen-view__attack-line"
-          :style="attack.lineStyle" />
-
-      <TransitionGroup name="destroy">
-        <GameUnit
-            v-for="u in units"
-            :key="u.id"
-            :unit="u"
-            :type="UNIT_TYPES[u.type]"
-            :selected="selectedIds.includes(u.id)"
-            @select="(additive) => selectUnit(u.id, additive)"/>
-      </TransitionGroup>
-
-      <div
-          v-for="attack in attacks"
-          :key="'attack-mark-' + attack.id"
-          class="screen-view__attack-mark"
-          :style="attack.markStyle" />
-
-      <BuildingPreview
-          v-if="buildingType && buildingConfig && buildingPlacement"
-          :type-id="buildingType"
-          :type="buildingConfig"
-          :placement="buildingPlacement"
-          :group="buildingGroup" />
+        <BuildingPreview
+            v-if="buildingType && buildingConfig && buildingPlacement"
+            :type-id="buildingType"
+            :type="buildingConfig"
+            :placement="buildingPlacement"
+            :group="buildingGroup" />
+      </template>
     </div>
 
     <div
@@ -91,12 +101,13 @@ import GameStaticObject from './GameStaticObject.vue'
 import GameUnit from './GameUnit.vue'
 import UnitOrders from './UnitOrders.vue'
 import BuildingPreview from './BuildingPreview.vue'
+import FogOverlay from './FogOverlay.vue'
 import type { BuildingPlacement } from '@/game/building'
 import { CAMERA, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import { lineStyle, screenToWorld, worldToScreen } from '@/game/coords'
 import { unitIdsInsideBox } from '@/game/spatial'
 import type { ScreenBox } from '@/game/spatial'
-import type { BuildingType, GameEvent, Point, StaticObject, Unit } from '@/game/types'
+import type { BuildingType, DisplayObject, GameEvent, Point, Unit } from '@/game/types'
 
 // Рамка считается рамкой, только если мышь заметно сдвинули, иначе это обычный клик
 const MIN_SELECTION_PX = 5
@@ -107,18 +118,17 @@ const FOLLOW_INTERVAL_MS = 150
 let dragging = false
 let dragLast: Point = { x: 0, y: 0 }
 
-// Окно игры: принимает ввод мыши и передаёт его в стор (выбор, приказы, камера).
-// Игровой логики здесь нет: элементы карты, события и камера живут в сторе, а рисуют их дочерние компоненты.
-// Объекты и юниты передаются пропсами: уничтоженный объект ещё проигрывает анимацию destroy со своими последними данными
+// Окно игры
 const store = useStore()
-// Объекты по слоям: мосты рисуются своим слоем выше судов под настилом (см. screen-view__layer--bridges)
-const staticObjects = computed<StaticObject[]>(() =>
-    store.getters['world/getObjects'].filter((o: StaticObject) => !OBJECT_TYPES[o.type]?.passable))
-const bridges = computed<StaticObject[]>(() =>
-    store.getters['world/getObjects'].filter((o: StaticObject) => OBJECT_TYPES[o.type]?.passable))
+const displayObjects = computed<DisplayObject[]>(() => store.getters['fog/getDisplayObjects'])
+const staticObjects = computed<DisplayObject[]>(() =>
+    displayObjects.value.filter((o) => !OBJECT_TYPES[o.type]?.passable))
+const bridges = computed<DisplayObject[]>(() =>
+    displayObjects.value.filter((o) => OBJECT_TYPES[o.type]?.passable))
 const units = computed<Unit[]>(() => store.getters['world/getUnits'])
+const isUnitVisible = computed<(unit: Unit) => boolean>(() => store.getters['fog/isUnitVisible'])
+const visibleUnits = computed<Unit[]>(() => units.value.filter((u) => isUnitVisible.value(u)))
 const selectedIds = computed<number[]>(() => store.getters['selection/getSelectedIds'])
-// Месторождения, на которые есть приказ добычи: рамка как у выделенных
 const minedIds = computed<Set<number>>(() => new Set(
     store.getters['events/getActive'].flatMap((e: GameEvent) => e.type === 'mining' && e.targetId !== null ? [e.targetId] : [])))
 const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
@@ -127,6 +137,7 @@ const buildingConfig = computed<BuildingType | null>(() => store.getters['constr
 const buildingPlacement = computed<BuildingPlacement | null>(() => store.getters['construction/getPlacement'])
 const buildingGroup = computed<number>(() => store.getters['construction/getGroup'])
 
+const started = computed<boolean>(() => store.getters['game/getStarted'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const isRunning = computed<boolean>(() => store.getters['game/isRunning'])
 const screenView = ref<HTMLElement | null>(null)
@@ -156,10 +167,14 @@ const worldStyle = computed(() => ({
 // Цели может уже не быть - тогда атакующий скоро выйдет из режима атаки
 const attacks = computed(() => {
   const result = []
-  for (const unit of units.value) {
+  for (const unit of visibleUnits.value) {
     if (unit.isAttacking && unit.targetId != null) {
       const target = store.getters['world/getById'](unit.targetId)
-      if (target) {
+      // цель в тумане не выдаём: линия только между видимыми
+      const targetVisible = target && (target.type in UNIT_TYPES
+        ? isUnitVisible.value(target)
+        : store.getters['fog/isObjectVisible'](target))
+      if (target && targetVisible) {
         const from = worldToScreen(unit.position)
         const to = worldToScreen(target.position)
         result.push({
@@ -308,6 +323,12 @@ const select = (id: number | null) => {
   store.dispatch('selection/select', id)
 }
 
+const selectObject = (object: DisplayObject) => {
+  if (!object.fogged) {
+    select(object.id)
+  }
+}
+
 const selectUnit = (id: number, additive: boolean) => {
   if (additive) {
     store.dispatch('selection/toggleSelect', id)
@@ -359,8 +380,8 @@ const finishSelect = () => {
     }
     return
   }
-  // кто попал в рамку на экране, решает spatial; здесь только отдаём выбранные id
-  const ids = unitIdsInsideBox(units.value, box, camera.value, {
+
+  const ids = unitIdsInsideBox(visibleUnits.value, box, camera.value, {
     width: screenView.value.clientWidth,
     height: screenView.value.clientHeight,
   })

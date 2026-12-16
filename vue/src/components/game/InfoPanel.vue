@@ -16,14 +16,16 @@
         <div>Скорость: {{ unitSpeed }}</div>
         <div>Местность: {{ unitTerrain }}</div>
         <div>Направление: {{ unitDirection }}</div>
+        <div>Обзор: {{ vision }}</div>
         <div>{{ unitAction }}</div>
       </template>
       <template v-else-if="buildingType">
         <div>Жизни: {{ selected.hp }} / {{ buildingType.maxHp }}</div>
         <div>Размер: {{ buildingType.size }}×{{ buildingType.size }}</div>
-        <!-- склад хранит запас ресурсов своей группы -->
-        <template v-if="buildingType.storage">
-          <div>Запас группы:</div>
+        <div>Обзор: {{ vision }}</div>
+        <div v-if="buildingType.market">Обмен ресурсов, комиссия {{ marketFee }}%</div>
+        <template v-if="buildingType.storage || buildingType.market">
+          <div>Запас нации:</div>
           <div v-for="(name, resource) in RESOURCE_NAMES" :key="resource">{{ name }}: {{ stock[resource] }}</div>
         </template>
       </template>
@@ -46,6 +48,7 @@
         <div>ПКМ по месторождению — рабочий добывает и возит на склад</div>
         <div>Shift + ПКМ — добавить точку в очередь</div>
       <div>Зажать ПКМ — вести юнитов за курсором</div>
+      <div>Туман войны: карта открывается в радиусе обзора</div>
       <div>Курсор к краю экрана — камера</div>
       <div>Зажать колёсико — двигать камеру</div>
     </template>
@@ -57,6 +60,8 @@ import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import { directionName } from '@/game/coords'
+import { visionOf } from '@/game/fog'
+import { MARKET_FEE } from '@/game/market'
 import type { GameEvent, StaticObject, Unit } from '@/game/types'
 
 const store = useStore()
@@ -147,12 +152,17 @@ const unitCargo = computed(() => {
 // запас ресурсов группы выбранного склада: рабочие группы сдали его на склад
 const stock = computed(() => {
   const group = selected.value?.group
-  return buildingType.value?.storage && group ? store.getters['world/getResources'](group) : {}
+  return (buildingType.value?.storage || buildingType.value?.market) && group
+    ? store.getters['world/getResources'](group)
+    : {}
 })
 
+const marketFee = Math.round(MARKET_FEE * 100)
+const vision = computed(() => (selected.value ? visionOf(selected.value) : 0))
+
 const groupName = computed(() => {
-  if (selected.value && selected.value.group > 0) {
-    return 'Группа: ' + selected.value.group
+  if (selected.value) {
+    return store.getters['nations/getName'](selected.value.group)
   }
   return 'Нейтральный'
 })

@@ -3,7 +3,7 @@
   <table class="game-stats">
     <thead>
       <tr>
-        <th class="game-stats__cell game-stats__cell--header">Группа</th>
+        <th class="game-stats__cell game-stats__cell--header">Нация</th>
         <th
             v-for="(name, resource) in RESOURCE_NAMES"
             :key="resource"
@@ -16,7 +16,7 @@
     </thead>
     <tbody>
       <tr v-for="row in rows" :key="row.group">
-        <td class="game-stats__cell" :style="{ color: groupColor(row.group) }">Группа {{ row.group }}</td>
+        <td class="game-stats__cell" :style="{ color: nationColor(row.group) }">{{ nationName(row.group) }}</td>
         <td
             v-for="(name, resource) in RESOURCE_NAMES"
             :key="resource"
@@ -33,10 +33,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import { groupColor } from '@/game/config'
 
 const store = useStore()
 const rows = computed(() => store.getters['stats/getRows'])
+const nationName = (group: number): string => store.getters['nations/getName'](group)
+const nationColor = (group: number): string => store.getters['nations/getColor'](group)
 
 const RESOURCE_NAMES = {
   wood: 'Древесина',

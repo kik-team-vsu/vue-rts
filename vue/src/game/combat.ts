@@ -1,6 +1,7 @@
 // Общая логика для поддержки атаки юнитов друг друга и зданий
 
 import { MAP, OBJECT_TYPES, UNIT_TYPES } from './config'
+import { areEnemyNations } from './nations'
 import type { StaticObject, Unit } from './types'
 
 export const ATTACK_RANGE = 50 // минимальная дальность атаки между центрами юнитов
@@ -27,12 +28,14 @@ export const attackRange = (unit: Unit, target: Unit): number => {
 export const canAutoAttack = (unit: Unit): boolean => unit.group > 0 && (UNIT_TYPES[unit.type]?.strength ?? 0) > 0
 
 // Ближайший враг юнита в пределах обзора
-export const nearestEnemy = (unit: Unit, units: readonly Unit[]): Unit | null => {
+export const nearestEnemy = (
+  unit: Unit, units: readonly Unit[], areEnemies = areEnemyNations,
+): Unit | null => {
   let enemy: Unit | null = null
   let bestDistance = 0
   const detectRange = Math.max(AUTO_ATTACK_RANGE, unitAttackRange(unit))
   for (const other of units) {
-    if (other.group > 0 && other.group !== unit.group) {
+    if (areEnemies(unit.group, other.group)) {
       const distance = Math.hypot(other.position.x - unit.position.x, other.position.y - unit.position.y)
       if (distance <= detectRange && (!enemy || distance < bestDistance)) {
         enemy = other

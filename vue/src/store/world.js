@@ -1,10 +1,14 @@
+
 import START_UNITS, {MAP, OBJECT_TYPES, START_OBJECTS, START_RESOURCES, UNIT_TYPES} from '@/game/config'
+import {MAP, OBJECT_TYPES, START_RESOURCES, UNIT_TYPES} from '@/game/config'
 import {snapTo8Directions} from '@/game/coords'
 import {SCENARIOS} from '@/game/scenarios'
+import {getScenarioNations} from '@/game/nations'
 import {advanceUnits, orderUnit} from '@/game/movement'
 import {getBuildingError, getBuildingType} from '@/game/building'
 import {bridgesOf, buildTerrainMap, isFootprintTerrainPassable} from '@/game/terrain'
 import {canAfford, mine, spend} from '@/game/mining'
+import {exchangeQuote, isMarket, isResourceType} from '@/game/market'
 import {findNearestFreePosition, isAreaFree, staticFootprint, unitFootprint} from '@/game/spatial'
 
 // Хранилище всех элементов карты: статичные объекты (здания, деревья), юниты и зоны местности.
@@ -24,6 +28,7 @@ const MUTATIONS = {
     MINE_RESOURCE: 'MINE_RESOURCE',
     STORE_CARGO: 'STORE_CARGO',
     SPEND_RESOURCES: 'SPEND_RESOURCES',
+    EXCHANGE_RESOURCES: 'EXCHANGE_RESOURCES',
     START_PRODUCTION: 'START_PRODUCTION',
     TICK_PRODUCTION: 'TICK_PRODUCTION',
     REMOVE_PRODUCTION: 'REMOVE_PRODUCTION',
@@ -88,10 +93,10 @@ export default {
     namespaced: true,
     state() {
         return {
-            objects: structuredClone(START_OBJECTS),
-            units: structuredClone(START_UNITS),
-            nextObjectId: nextId(START_OBJECTS, START_UNITS),
-            // До старта в меню показываем карту первого сценария - базового
+            // До старта в меню видна только карта первого сценария - базового, без объектов и юнитов
+            objects: [],
+            units: [],
+            nextObjectId: 1,
             terrainMap: buildTerrainMap(SCENARIOS[0].terrain),
             // Задания производства юнитов в зданиях (ProductionJob): у здания не бывает двух сразу
             production: [],
@@ -143,12 +148,8 @@ export default {
             state.production = []
             state.constructions = []
             state.resources = {}
-            for (const item of [...state.objects, ...state.units]) {
-                if (item.group > 0 && !(item.group in state.resources)) {
-                    state.resources[item.group] = scenario.resources?.[item.group]
-                        ? {...START_RESOURCES, ...scenario.resources[item.group]}
-                        : {...START_RESOURCES}
-                }
+            for (const nation of getScenarioNations(scenario)) {
+                state.resources[nation.id] = {...START_RESOURCES, ...scenario.resources?.[nation.id]}
             }
         },
         // Повторная проверка при добавлении: после превью место мог занять юнит
@@ -263,6 +264,15 @@ export default {
                 spend(stock, cost)
             }
         },
+        // Обмен ресурсов на рынке
+        [MUTATIONS.EXCHANGE_RESOURCES]: (state, {group, from, to, give, receive}) => {
+            const stock = state.resources[group]
+            if (!stock || stock[from] < give) {
+              return
+            }
+            stock[from] -= give
+            stock[to] += receive
+        },
         // Здание начинает создавать юнита; одно задание на здание
         [MUTATIONS.START_PRODUCTION]: (state, job) => {
             if (state.production.some((item) => item.buildingId === job.buildingId)) {
@@ -308,6 +318,9 @@ export default {
             if (!isActive(rootState, rootGetters) || !payload || !canAddObject(state, payload)) {
               return false
             }
+            if (payload.object.group > 0 && !rootGetters['nations/getById'](payload.object.group)) {
+              return false
+            }
             commit(MUTATIONS.ADD_OBJECT, payload)
             return true
         },
@@ -343,6 +356,23 @@ export default {
                 duration: UNIT_TYPES[unitType].buildSeconds,
             })
             commit(MUTATIONS.SPEND_RESOURCES, {group: building.group, cost})
+            return true
+        },
+        // Обмен ресурсов на рынке
+        exchangeResources: ({state, commit, getters, rootState, rootGetters}, {marketId, from, to, amount} = {}) => {
+            if (!isActive(rootState, rootGetters) || !isResourceType(from) || !isResourceType(to)) {
+                return false
+            }
+            const market = state.objects.find((o) => o.id === marketId)
+            if (!isMarket(market) || market.group <= 0 || getters.getConstructionByObject(market.id)) {
+                return false
+            }
+            const stock = state.resources[market.group]
+            const quote = exchangeQuote(from, to, amount)
+            if (!stock || quote.receive <= 0 || stock[from] < quote.give) {
+                return false
+            }
+            commit(MUTATIONS.EXCHANGE_RESOURCES, {group: market.group, from, to, give: quote.give, receive: quote.receive})
             return true
         },
         // Производство (каждый кадр из engine/tick): время заданий идёт вперёд,

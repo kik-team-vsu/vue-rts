@@ -104,12 +104,15 @@ export default {
       const scenario = findScenarioById(id)
       if (scenario) {
         dispatch('world/load', scenario, { root: true })
-        dispatch('camera/reset', null, { root: true })
+        dispatch('camera/centerOn', {x: 0, y: 0}, { root: true })
+        dispatch('nations/load', scenario, { root: true })
         dispatch('stats/reset', null, { root: true })
         dispatch('selection/clear', null, { root: true })
         dispatch('events/clear', null, { root: true })
         dispatch('construction/cancel', null, { root: true })
         commit(MUTATIONS.START_SCENARIO, scenario)
+        // туман войны: вся карта закрыта, открыт только стартовый обзор групп
+        dispatch('fog/reset', null, { root: true })
       }
     },
     openMenu: ({ commit, dispatch }) => {

@@ -39,8 +39,8 @@ export default {
     moveBy: ({ state, commit, rootState }, delta) => {
       commit(MUTATIONS.SET_POSITION, clampCamera({ x: state.x + delta.x, y: state.y + delta.y }, rootState.world?.terrainMap))
     },
-    reset: ({ commit }) => {
-      commit(MUTATIONS.SET_POSITION, { x: 0, y: 0 })
+    centerOn: ({ commit, rootState }, worldPoint) => {
+      commit(MUTATIONS.SET_POSITION, clampCamera(worldToScreen(worldPoint), rootState.world?.terrainMap))
     },
     setEdgeScroll: ({ state, commit }, direction) => {
       if (state.edgeScroll.x !== direction.x || state.edgeScroll.y !== direction.y) {
