@@ -77,6 +77,16 @@ export default {
       state.scenarioTime += secondsPassed
       state.pendingEvents = state.pendingEvents.filter((e) => e.at > state.scenarioTime)
     },
+    // Восстановление состояния из сохранения (слот)
+    RESTORE: (state, saved) => {
+      state.started = saved.started
+      state.paused = saved.paused
+      state.scenarioTime = saved.scenarioTime
+      state.pendingEvents = saved.pendingEvents
+      state.scenarioId = saved.scenarioId
+      state.mode = saved.mode
+      state.economyGoal = saved.economyGoal
+    },
   },
   actions: {
     // Пауза: нажали - стоим, ещё раз - продолжаем

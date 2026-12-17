@@ -8,6 +8,7 @@ const MUTATIONS = {
   UPDATE: 'UPDATE',
   SET_ENABLED: 'SET_ENABLED',
   SET_VIEWER: 'SET_VIEWER',
+  RESTORE: 'RESTORE',
 }
 
 const gridOf = (state, group) => {
@@ -131,6 +132,15 @@ export default {
     },
     [MUTATIONS.SET_VIEWER]: (state, group) => {
       state.viewer = group
+    },
+    // Восстановление тумана войны из сохранения (слот)
+    // saved.grids и saved.memory уже десериализованы (объекты с Map внутри) в save.js
+    [MUTATIONS.RESTORE]: (state, saved) => {
+      state.enabled = saved.enabled
+      state.viewer = saved.viewer
+      state.version = saved.version
+      state.grids = markRaw(saved.grids)
+      state.memory = markRaw(saved.memory)
     },
   },
   actions: {

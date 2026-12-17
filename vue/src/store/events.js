@@ -22,6 +22,7 @@ const MUTATIONS = {
   SET_NEXT: 'SET_NEXT',
   SET_TARGET: 'SET_TARGET',
   SET_EVENT_TARGET: 'SET_EVENT_TARGET',
+  RESTORE: 'RESTORE',
 }
 
 const EVENT_STATUS = {
@@ -130,6 +131,11 @@ export default {
       if (event) {
         event.target = target
       }
+    },
+    // Восстановление активных событий из сохранения (слот)
+    [MUTATIONS.RESTORE]: (state, saved) => {
+      state.list = saved.list
+      state.nextId = saved.nextId
     },
   },
   actions: {

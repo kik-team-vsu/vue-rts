@@ -7,6 +7,7 @@ const MUTATIONS = {
   RESET: 'RESET',
   NOTE_HIT: 'NOTE_HIT',
   ADD_KILL: 'ADD_KILL',
+  RESTORE: 'RESTORE',
 }
 
 const emptyRow = () => ({ killedUnits: 0, killedBuildings: 0 })
@@ -52,6 +53,11 @@ export default {
         row.killedBuildings++
       }
       else row.killedUnits++
+    },
+    // Восстановление статистики из сохранения (слот)
+    [MUTATIONS.RESTORE]: (state, saved) => {
+      state.groups = saved.groups
+      state.lastHit = saved.lastHit
     },
   },
   actions: {

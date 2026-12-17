@@ -48,6 +48,11 @@ export default {
         delete state.alliances[key]
       }
     },
+    // Восстановление наций и альянсов из сохранения (слот)
+    RESTORE: (state, saved) => {
+      state.list = saved.list
+      state.alliances = saved.alliances
+    },
   },
   actions: {
     offerAlliance: ({ getters, commit, dispatch }, { from, to }) => {

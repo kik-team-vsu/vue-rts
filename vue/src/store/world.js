@@ -33,6 +33,7 @@ const MUTATIONS = {
     START_CONSTRUCTION: 'START_CONSTRUCTION',
     TICK_CONSTRUCTION: 'TICK_CONSTRUCTION',
     REMOVE_CONSTRUCTION: 'REMOVE_CONSTRUCTION',
+    RESTORE: 'RESTORE',
 }
 
 // Новый юнит появляется на своей местности, в том числе на проходимом настиле моста
@@ -303,6 +304,16 @@ export default {
         // Задание снято: здание построено или исчезло
         [MUTATIONS.REMOVE_CONSTRUCTION]: (state, objectId) => {
             state.constructions = state.constructions.filter((job) => job.objectId !== objectId)
+        },
+        // Восстановление состояния мира из сохранения
+        [MUTATIONS.RESTORE]: (state, saved) => {
+            state.objects = saved.objects
+            state.units = saved.units
+            state.nextObjectId = saved.nextObjectId
+            state.terrainMap = saved.terrainMap
+            state.production = saved.production
+            state.constructions = saved.constructions
+            state.resources = saved.resources
         },
     },
     actions: {
