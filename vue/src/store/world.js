@@ -1,4 +1,4 @@
-import {OBJECT_TYPES, START_RESOURCES, UNIT_TYPES} from '@/game/config'
+import {MAP, OBJECT_TYPES, START_RESOURCES, UNIT_TYPES} from '@/game/config'
 import {snapTo8Directions} from '@/game/coords'
 import {SCENARIOS} from '@/game/scenarios'
 import {getScenarioNations} from '@/game/nations'
@@ -133,6 +133,7 @@ export default {
     mutations: {
         // Расстановка и местность сценария
         [MUTATIONS.LOAD]: (state, scenario) => {
+            const cols = scenario.size ?? (MAP.width / MAP.cell)
             state.objects = structuredClone(scenario.objects).map((object) => {
                 const type = OBJECT_TYPES[object.type]
                 return type?.resource && object.amount === undefined
@@ -141,12 +142,12 @@ export default {
             })
             state.units = structuredClone(scenario.units)
             state.nextObjectId = nextId(scenario.objects, scenario.units)
-            state.terrainMap = buildTerrainMap(scenario.terrain)
+            state.terrainMap = buildTerrainMap(scenario.terrain, cols, cols)
             state.production = []
             state.constructions = []
             state.resources = {}
             for (const nation of getScenarioNations(scenario)) {
-                state.resources[nation.id] = {...START_RESOURCES}
+                state.resources[nation.id] = {...START_RESOURCES, ...scenario.resources?.[nation.id]}
             }
         },
         // Повторная проверка при добавлении: после превью место мог занять юнит

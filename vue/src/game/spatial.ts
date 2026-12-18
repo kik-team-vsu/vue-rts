@@ -56,9 +56,10 @@ const isValidFootprint = (area: Footprint): boolean =>
   Number.isFinite(area.halfWidth) && Number.isFinite(area.halfHeight) &&
   area.halfWidth > 0 && area.halfHeight > 0
 
-export const isInsideMap = (area: Footprint): boolean => isValidFootprint(area) &&
-  Math.abs(area.position.x) + area.halfWidth <= MAP.width / 2 + COLLISION_EPSILON &&
-  Math.abs(area.position.y) + area.halfHeight <= MAP.height / 2 + COLLISION_EPSILON
+export const isInsideMap = (area: Footprint, mapSize: { width: number; height: number } = MAP): boolean =>
+    isValidFootprint(area) &&
+    Math.abs(area.position.x) + area.halfWidth <= mapSize.width / 2 + COLLISION_EPSILON &&
+    Math.abs(area.position.y) + area.halfHeight <= mapSize.height / 2 + COLLISION_EPSILON
 
 // Касание гранями разрешено, пересечение внутренних областей запрещено
 export const overlaps = (a: Footprint, b: Footprint): boolean =>
@@ -130,7 +131,7 @@ export const sweepFootprintsFree = (
 
 // Занятость вычисляется по текущему миру без отдельного кэша
 export const isAreaFree = (world: CollisionWorld, area: Footprint, options: CollisionOptions = {}): boolean => {
-  if (!isInsideMap(area)) {
+  if (!isInsideMap(area, world.terrainMap ?? MAP)) {
     return false
   }
   const scratch: Footprint = { position: { x: 0, y: 0 }, halfWidth: 0, halfHeight: 0 }
@@ -171,24 +172,25 @@ export const isAreaFree = (world: CollisionWorld, area: Footprint, options: Coll
   return true
 }
 
-export const clampFootprintToMap = (area: Footprint): Point => ({
-  x: Math.max(-MAP.width / 2 + area.halfWidth, Math.min(MAP.width / 2 - area.halfWidth, area.position.x)),
-  y: Math.max(-MAP.height / 2 + area.halfHeight, Math.min(MAP.height / 2 - area.halfHeight, area.position.y)),
+export const clampFootprintToMap = (area: Footprint, mapSize: { width: number; height: number } = MAP): Point => ({
+  x: Math.max(-mapSize.width / 2 + area.halfWidth, Math.min(mapSize.width / 2 - area.halfWidth, area.position.x)),
+  y: Math.max(-mapSize.height / 2 + area.halfHeight, Math.min(mapSize.height / 2 - area.halfHeight, area.position.y)),
 })
 
 // Поиск свободного места на сетке; accept добавляет правила местности и навигации.
 // Обход ограничен размером карты.
 export const findNearestFreePosition = (
-  world: CollisionWorld,
-  area: Footprint,
-  options: CollisionOptions & { accept?: (point: Point) => boolean } = {},
+    world: CollisionWorld,
+    area: Footprint,
+    options: CollisionOptions & { accept?: (point: Point) => boolean } = {},
 ): Point | null => {
-  if (!isValidFootprint(area) || area.halfWidth * 2 > MAP.width || area.halfHeight * 2 > MAP.height) {
+  const mapSize = world.terrainMap ?? MAP
+  if (!isValidFootprint(area) || area.halfWidth * 2 > mapSize.width || area.halfHeight * 2 > mapSize.height) {
     return null
   }
-  const origin = clampFootprintToMap(area)
+  const origin = clampFootprintToMap(area, mapSize)
   const available = (point: Point) => isAreaFree(world, { ...area, position: point }, options) &&
-    (options.accept?.(point) ?? true)
+      (options.accept?.(point) ?? true)
   if (available(origin)) {
     return origin
   }
@@ -206,7 +208,7 @@ export const findNearestFreePosition = (
       bestDistance = distance
     }
   }
-  const rings = Math.ceil(Math.max(MAP.width, MAP.height) / SEARCH_STEP)
+  const rings = Math.ceil(Math.max(mapSize.width, mapSize.height) / SEARCH_STEP)
   for (let ring = 1; ring <= rings; ring++) {
     // Следующие кольца уже дальше лучшего кандидата
     if ((ring * SEARCH_STEP) ** 2 > bestDistance) {

@@ -167,11 +167,13 @@ export interface ScenarioEvent {
 export interface Scenario {
   id: string
   name: string
+  size?: number // количество клеток на сторону карты
   nations?: Nation[] // без списка нации определяются по стартовым объектам
   objects: StaticObject[]
   units: Unit[]
   terrain: TerrainZone[] // зоны местности этого сценария в клетках; [] - чистая суша
   events: ScenarioEvent[]
+  resources?: Record<number, ResourceCost> // стартовые ресурсы по группам
 }
 
 // Кнопка в панели команд

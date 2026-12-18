@@ -80,17 +80,17 @@ const HIDDEN_STEP = 5
 
 // Статическая часть проверки отрезка: статичные объекты, местность и зоны перекрытия.
 export const isSegmentFreeStatic = (
-  from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: NavigationOptions = {},
+    from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: NavigationOptions = {},
 ): boolean => {
+  const map = options.terrainMap ?? EMPTY_TERRAIN
   const area = squareFootprint(from, margin)
-  if (!isInsideMap(area) || !isInsideMap({ ...area, position: to })) {
+  if (!isInsideMap(area, map) || !isInsideMap({ ...area, position: to }, map)) {
     return false
   }
   const scratch: Footprint = { position: { x: 0, y: 0 }, halfWidth: 0, halfHeight: 0 }
   if (!objectsSweepFree(objects, from, to, area, scratch, options.ignoreId)) {
     return false
   }
-  const map = options.terrainMap ?? EMPTY_TERRAIN
   const bridges = bridgesOf(objects)
   let stepTerrain = map.hasSolid
   if (!stepTerrain && options.terrain === 'water') {
