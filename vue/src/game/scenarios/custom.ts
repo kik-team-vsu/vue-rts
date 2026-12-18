@@ -21,8 +21,8 @@ const loadFromStorage = (): Scenario[] => {
 const persistToStorage = (scenarios: Scenario[]) => {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(scenarios))
-    } catch {
-        // игнорируем переполнение хранилища
+    } catch (e) {
+        console.error('Не удалось сохранить сценарии:', e)
     }
 }
 

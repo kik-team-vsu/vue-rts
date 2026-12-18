@@ -11,16 +11,16 @@
         <input v-model.number="size" type="number" min="10" max="60" step="2">
       </label>
       <div class="editor__row">
-        <button class="btn btn--ok" @click="newMap">Создать</button>
-        <button class="btn" @click="goHome">На главную</button>
+        <button class="btn btn--ok" @click="() => newMap()">Создать</button>
+        <button class="btn" @click="() => goHome()">На главную</button>
       </div>
       <div v-if="savedList.length" class="editor__saved">
         <div v-for="s in savedList" :key="s.id" class="editor__saved-item">
           <span>{{ s.name }} ({{ s.size ?? 60 }}×{{ s.size ?? 60 }})</span>
           <div class="editor__row">
-            <button class="btn" @click="editSaved(s)">Изм.</button>
-            <button class="btn btn--ok" @click="play(s)">Играть</button>
-            <button class="btn btn--del" @click="deleteCustomScenario(s.id)">×</button>
+            <button class="btn" @click="() => editSaved(s)">Изм.</button>
+            <button class="btn btn--ok" @click="() => play(s)">Играть</button>
+            <button class="btn btn--del" @click="() => deleteCustomScenario(s.id)">×</button>
           </div>
         </div>
       </div>
@@ -30,12 +30,12 @@
       <div
           ref="viewport"
           class="editor__canvas"
-          @mousedown.left="onMouseDown"
-          @mousemove="onMouseMove"
-          @mouseup="painting = false"
-          @mouseleave="painting = false"
-          @mousedown.middle.prevent="startDrag"
-          @contextmenu.prevent="onRightClick">
+          @mousedown.left="(e) => onMouseDown(e)"
+          @mousemove="(e) => onMouseMove(e)"
+          @mouseup="() => { painting = false }"
+          @mouseleave="() => { painting = false }"
+          @mousedown.middle.prevent="(e) => startDrag(e)"
+          @contextmenu.prevent="(e) => onRightClick(e)">
         <div class="editor__world" :style="{ transform: `translate(${-cam.x}px, ${-cam.y}px)` }">
           <GameGround :terrain-map="terrainMap" />
           <div class="editor__layer editor__layer--objects">
@@ -45,7 +45,7 @@
                 :object="o"
                 :type="OBJECT_TYPES[o.type]"
                 :selected="selectedId === o.id"
-                @select="onSelect(o.id)" />
+                @select="() => onSelect(o.id)" />
           </div>
           <div class="editor__layer editor__layer--bridges">
             <GameStaticObject
@@ -54,7 +54,7 @@
                 :object="b"
                 :type="OBJECT_TYPES[b.type]"
                 :selected="selectedId === b.id"
-                @select="onSelect(b.id)" />
+                @select="() => onSelect(b.id)" />
           </div>
           <GameUnit
               v-for="u in units"
@@ -62,18 +62,18 @@
               :unit="u"
               :type="UNIT_TYPES[u.type]"
               :selected="selectedId === u.id"
-              @select="onSelect(u.id)" />
+              @select="() => onSelect(u.id)" />
         </div>
 
         <div class="editor__bar" @mousedown.stop>
           <b>{{ name || 'Без названия' }} ({{ size }}×{{ size }})</b>
           <span v-if="hint" class="editor__hint">{{ hint }}</span>
           <div class="editor__row">
-            <button class="btn" @click="cam.x = cam.y = 0">Центр</button>
-            <button class="btn" @click="ready = false">Размер</button>
-            <button class="btn" @click="save">Сохранить</button>
-            <button class="btn btn--ok" @click="saveAndPlay">Играть</button>
-            <button class="btn" @click="goHome">Выход</button>
+            <button class="btn" @click="() => { cam.x = cam.y = 0 }">Центр</button>
+            <button class="btn" @click="() => { ready = false }">Размер</button>
+            <button class="btn" @click="() => save()">Сохранить</button>
+            <button class="btn btn--ok" @click="() => saveAndPlay()">Играть</button>
+            <button class="btn" @click="() => goHome()">Выход</button>
           </div>
         </div>
       </div>
@@ -84,7 +84,7 @@
               v-for="t in TABS"
               :key="t.id"
               :class="['btn', { 'btn--active': tab === t.id }]"
-              @click="tab = t.id">
+              @click="() => { tab = t.id }">
             {{ t.label }}
           </button>
         </div>
@@ -95,7 +95,7 @@
               :key="g.id"
               :class="['btn btn--group', { 'btn--active': group === g.id }]"
               :style="{ borderLeftColor: g.color }"
-              @click="group = g.id">
+              @click="() => { group = g.id }">
             Нация {{ g.id }}
           </button>
         </div>
@@ -105,7 +105,7 @@
               v-for="b in BRUSHES"
               :key="b.id"
               :class="['btn', { 'btn--active': brush === b.id }]"
-              @click="brush = b.id">
+              @click="() => { brush = b.id }">
             {{ b.label }}
           </button>
         </div>
@@ -115,7 +115,7 @@
               v-for="[id, t] in buildings"
               :key="id"
               :class="['btn', { 'btn--active': buildingId === id }]"
-              @click="buildingId = id">
+              @click="() => { buildingId = id }">
             {{ id === 'bridge-vertical' ? `${t.name} (верт.)` : t.name }}
           </button>
         </div>
@@ -126,7 +126,7 @@
                 v-for="[id, t] in depositTypes"
                 :key="id"
                 :class="['btn', { 'btn--active': depositId === id }]"
-                @click="pickDeposit(id)">
+                @click="() => pickDeposit(id)">
               {{ t.name }}
             </button>
           </div>
@@ -142,7 +142,7 @@
                 v-for="[id, t] in unitTypes"
                 :key="id"
                 :class="['btn', { 'btn--active': unitId === id }]"
-                @click="unitId = id">
+                @click="() => { unitId = id }">
               {{ t.name }}
             </button>
           </div>
