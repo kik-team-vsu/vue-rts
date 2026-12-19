@@ -26,7 +26,6 @@ import { getModeInfo } from '@/game/modes'
 const store = useStore()
 const slots = computed(() => store.state.save.slots)
 
-// названия удалённой пользовательской карты нет — показываем её id
 const scenarioName = (id) => findScenarioById(id)?.name ?? id
 const modeName = (id) => getModeInfo(id).name
 

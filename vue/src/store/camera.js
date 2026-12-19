@@ -1,15 +1,12 @@
 import { CAMERA } from '@/game/config'
 import { clampToMap, screenToWorld, worldToScreen } from '@/game/coords'
 
-// Камера: сдвиг экрана относительно центра карты (в пикселях экрана).
-// Компонент сообщает, куда двигаться (курсор у края, перетаскивание колёсиком), а сдвиг считается здесь.
 
 const MUTATIONS = {
   SET_POSITION: 'SET_POSITION',
   SET_EDGE_SCROLL: 'SET_EDGE_SCROLL',
 }
 
-// камера не уходит за край карты текущего сценария
 const clampCamera = (point, terrainMap) => worldToScreen(clampToMap(screenToWorld(point), terrainMap))
 
 export default {
@@ -18,7 +15,6 @@ export default {
     return {
       x: 0,
       y: 0,
-      // направление движения от курсора у края экрана: -1, 0 или 1 по каждой оси
       edgeScroll: { x: 0, y: 0 },
     }
   },
@@ -35,7 +31,6 @@ export default {
     },
   },
   actions: {
-    // сдвиг на заданное число пикселей (перетаскивание колёсиком)
     moveBy: ({ state, commit, rootState }, delta) => {
       commit(MUTATIONS.SET_POSITION, clampCamera({ x: state.x + delta.x, y: state.y + delta.y }, rootState.world?.terrainMap))
     },
@@ -47,7 +42,6 @@ export default {
         commit(MUTATIONS.SET_EDGE_SCROLL, direction)
       }
     },
-    // вызывается каждый кадр из engine/tick, двигается и на паузе
     update: ({ state, dispatch }, secondsPassed) => {
       const { x, y } = state.edgeScroll
       if (x !== 0 || y !== 0) {

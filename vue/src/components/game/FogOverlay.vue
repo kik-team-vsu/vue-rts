@@ -1,4 +1,3 @@
-<!-- Слой тумана войны над землёй -->
 <template>
   <canvas
       v-show="active"

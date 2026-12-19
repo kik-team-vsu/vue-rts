@@ -1,5 +1,3 @@
-// Основные функции для поддержки логики навигации
-
 import { OBJECT_TYPES } from './config'
 import { ISO_SCALE } from './coords'
 import { isInsideMap, SEARCH_STEP, squareFootprint, staticFootprint } from './spatial'
@@ -8,8 +6,6 @@ import { bridgesOf, EMPTY_TERRAIN, isFootprintTerrainPassable } from './terrain'
 import type { TerrainMap } from './terrain'
 import type { Point, StaticObject, TerrainType } from './types'
 
-// Любая точка ребра сетки (до диагонали шага) ближе половины ребра к одному из концов.
-// Если оба конца дальше EDGE_PAD от всех препятствий, ребро свободно без точной проверки
 const EDGE_PAD = SEARCH_STEP * Math.SQRT1_2 + 1
 
 export interface NavigationGrid {
@@ -17,11 +13,11 @@ export interface NavigationGrid {
   rows: number
   width: number
   height: number
-  blocked: Uint8Array // 1 - основание юнита в центре клетки пересекает препятствие или чужую местность
-  hidden: Uint8Array // 1 - высокий объект закрывает юнита: сюда можно только выйти
-  near: Uint8Array // 1 - ближе EDGE_PAD к препятствию, ребро проверяется точно
-  component: Int32Array // компонента связности свободных клеток, -1 у занятых и скрытых
-  edge: Uint8Array // кэш точной проверки рёбер: 2 бита на направление (E, SE, S, SW), 0 - не проверено, 1 - свободно, 2 - занято
+  blocked: Uint8Array
+  hidden: Uint8Array
+  near: Uint8Array
+  component: Int32Array
+  edge: Uint8Array
 }
 
 export const cellX = (grid: Pick<NavigationGrid, 'width'>, col: number) => -grid.width / 2 + col * SEARCH_STEP
@@ -40,7 +36,6 @@ export const pointToCell = (grid: Pick<NavigationGrid, 'cols' | 'rows' | 'width'
   return row * grid.cols + col
 }
 
-// Закрашиваем клетки, центр которых строго внутри области
 const paint = (grid: NavigationGrid, mask: Uint8Array, position: Point, halfWidth: number, halfHeight: number) => {
   const minCol = Math.max(0, Math.floor((position.x - halfWidth + grid.width / 2) / SEARCH_STEP))
   const maxCol = Math.min(grid.cols - 1, Math.ceil((position.x + halfWidth + grid.width / 2) / SEARCH_STEP))
@@ -60,8 +55,6 @@ const paintArea = (grid: NavigationGrid, blocked: Uint8Array, near: Uint8Array, 
   paint(grid, near, area.position, area.halfWidth + margin + EDGE_PAD, area.halfHeight + margin + EDGE_PAD)
 }
 
-// Зона перекрытия из isHidden: основание, сдвинутое к экрану на высоту объекта.
-// Закрашиваем её пошагово: это объединение квадратов вдоль диагонали
 const paintHidden = (grid: NavigationGrid, hidden: Uint8Array, near: Uint8Array, object: StaticObject, margin: number) => {
   const type = OBJECT_TYPES[object.type]
   if (!type?.wallHeight) {
@@ -77,7 +70,6 @@ const paintHidden = (grid: NavigationGrid, hidden: Uint8Array, near: Uint8Array,
   }
 }
 
-// Компоненты по восьми направлениям: связность с запасом, чтобы не отсечь реальный путь
 const labelComponents = (grid: NavigationGrid) => {
   const { blocked, hidden, component, cols, rows } = grid
   component.fill(-1)
@@ -129,8 +121,6 @@ const buildGrid = (
     edge: new Uint8Array(size),
   }
   for (const object of objects) {
-    // Проходимые объекты (мосты) не закрашиваем: по настилу ходят,
-    // воду под ним делает проходимой bridgesOf в проверке местности ниже
     if (!OBJECT_TYPES[object.type]?.passable) {
       paintArea(grid, grid.blocked, grid.near, staticFootprint(object), margin)
       paintHidden(grid, grid.hidden, grid.near, object, margin)
@@ -154,7 +144,6 @@ const buildGrid = (
   return grid
 }
 
-// Объекты могут меняться на месте (push при постройке), поэтому ключ - содержимое, а не массив
 const signature = (objects: readonly StaticObject[], margin: number, terrain: string | undefined, map: TerrainMap) =>
     `${margin}|${terrain}|${map.key}|` +
     objects.map((o) => `${o.type},${o.position.x},${o.position.y}`).join(';')
@@ -174,13 +163,10 @@ export const navigationGrid = (
     }
   }
   gridCache.delete(key)
-  gridCache.set(key, grid) // свежий ключ в конец: вытесняется самый старый
+  gridCache.set(key, grid)
   return grid
 }
 
-// Юниты и зарезервированные цели меняются каждый приказ: копируем маски и закрашиваем их поверх.
-// Кэш рёбер edge не копируем и не чистим: он хранит только статические вердикты
-// (объекты, местность, перекрытия), которые от юнитов не зависят
 export const withDynamicBlockers = (grid: NavigationGrid, blockers: readonly Footprint[], margin: number): NavigationGrid => {
   if (!blockers.length) {
     return grid
@@ -191,7 +177,6 @@ export const withDynamicBlockers = (grid: NavigationGrid, blockers: readonly Foo
   return { ...grid, blocked, near }
 }
 
-// Достижимая клетка, ближайшая к цели по сетке: берег озера, сторона стены.
 export const nearestReachableCell = (grid: NavigationGrid, goalCell: number, components: ReadonlySet<number>): number => {
   if (goalCell < 0) {
     return -1
@@ -231,7 +216,6 @@ export const nearestReachableCell = (grid: NavigationGrid, goalCell: number, com
   return best
 }
 
-// Компонента точки: её клетки или соседней, если точка у самой границы
 export const componentAt = (grid: NavigationGrid, point: Point): number => {
   const cell = pointToCell(grid, point)
   if (cell < 0) {

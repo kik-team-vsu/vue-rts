@@ -1,7 +1,6 @@
 import { UNIT_TYPES } from './config'
 import type { Unit } from './types'
 
-// Сила нации равна суммарному урону живых юнитов за секунду
 export const getNationStrengths = (units: readonly Unit[]): Record<number, number> => {
   const strengths: Record<number, number> = {}
   for (const unit of units) {
@@ -13,7 +12,6 @@ export const getNationStrengths = (units: readonly Unit[]): Record<number, numbe
   return strengths
 }
 
-// До ответа на предложение инициатор тоже считается врагом
 export const allianceDecision = (sender: number, recipient: number, enemyStrengths: number[]) => {
   if (recipient > sender) {
     return 'stronger'

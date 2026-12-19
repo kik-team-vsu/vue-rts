@@ -1,27 +1,27 @@
 <template>
-  <section class="diplomacy" aria-label="Дипломатия">
+  <section class="diplomacy-panel" aria-label="Дипломатия">
     <label>
       Вести переговоры от имени
-      <select v-model="selected" class="diplomacy__field" @change="message = ''">
-        <option v-for="nation in nations" :key="nation.id" :value="nation.id" class="diplomacy__option">
+      <select v-model="selected" class="diplomacy-panel__field" @change="message = ''">
+        <option v-for="nation in nations" :key="nation.id" :value="nation.id" class="diplomacy-panel__option">
           {{ nation.name }} · {{ strength(nation.id) }}
         </option>
       </select>
     </label>
-    <div class="diplomacy__hint">Сила нации — общий урон её юнитов в секунду</div>
-    <div v-for="nation in others" :key="nation.id" class="diplomacy__row">
+    <div class="diplomacy-panel__hint">Сила нации — общий урон её юнитов в секунду</div>
+    <div v-for="nation in others" :key="nation.id" class="diplomacy-panel__row">
       <div>
-        <span class="diplomacy__color" :style="{ backgroundColor: nation.color }" />
+        <span class="diplomacy-panel__color" :style="{ backgroundColor: nation.color }" />
         {{ nation.name }} · {{ strength(nation.id) }}
-        <div class="diplomacy__hint">{{ allied(nation.id) ? 'Союз' : 'Война' }}</div>
+        <div class="diplomacy-panel__hint">{{ allied(nation.id) ? 'Союз' : 'Война' }}</div>
       </div>
-      <button class="diplomacy__button" :disabled="paused" @mousedown.prevent @click="negotiate(nation)">
+      <button class="diplomacy-panel__button" :disabled="paused" @mousedown.prevent @click="negotiate(nation)">
         {{ allied(nation.id) ? 'Объявить войну' : 'Предложить союз' }}
       </button>
     </div>
     <div v-if="!others.length">Нет других наций для переговоров</div>
     <div v-if="paused">Продолжите игру для переговоров</div>
-    <div role="status">{{ message }}</div>
+    <div v-if="message" role="status">{{ message }}</div>
   </section>
 </template>
 
@@ -67,7 +67,7 @@ const negotiate = async (nation: Nation) => {
 <style scoped lang="scss">
 @use '@/assets/styles/mixins' as *;
 
-.diplomacy {
+.diplomacy-panel {
   display: grid;
   gap: 10px;
   width: min(390px, 80vw);
@@ -121,10 +121,6 @@ const negotiate = async (nation: Nation) => {
       opacity: 0.6;
       cursor: default;
     }
-  }
-
-  [role="status"]:empty {
-    display: none;
   }
 }
 </style>

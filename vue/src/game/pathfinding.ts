@@ -1,5 +1,3 @@
-// Основные функции для поддержки поиска пути
-
 import { isBlocked, isSegmentFreeStatic, isSweepBlockersFree } from './obstacles'
 import type { NavigationOptions } from './obstacles'
 import {
@@ -14,16 +12,15 @@ const STEP = SEARCH_STEP
 const distance = (a: Point, b: Point) => Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2)
 
 interface PathOptions extends NavigationOptions {
-  allowPartial?: boolean // разрешить остановку в ближайшем достижимом узле
+  allowPartial?: boolean
 }
 
 interface PathNode {
   cell: number
-  cost: number // пройденное расстояние
-  priority: number // пройденное расстояние + оценка до цели
+  cost: number
+  priority: number
 }
 
-// Двоичная куча: ближайший кандидат A* извлекается за O(log n)
 class PathQueue {
   private items: PathNode[] = []
 
@@ -65,12 +62,6 @@ class PathQueue {
   }
 }
 
-// Убираем промежуточные точки, если участок можно пройти напрямую.
-// Сначала пробуем дальний конец: в чистом поле весь путь схлопывается за одну проверку.
-// Иначе двоичным поиском ищем дальнюю видимую точку: прежнее линейное наращивание
-// перепроверяло весь отрезок на каждый шаг и стоило квадратично.
-// Видимость не строго монотонна, поэтому найденная точка может быть не самой дальней -
-// путь от этого лишь чуть менее сглажен, каждый оставленный участок проверен
 const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => boolean): Point[] => {
   if (!points.length) {
     return points
@@ -83,9 +74,8 @@ const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => 
     if (free(anchor, points[last])) {
       break
     }
-    // free(anchor, points[index]) уже известно: точка попала в путь проверенным участком
-    let lo = index // свободно
-    let hi = last // занято: проверили строкой выше
+    let lo = index
+    let hi = last
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1
       if (free(anchor, points[mid])) {
@@ -95,18 +85,12 @@ const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => 
     }
     result.push(points[lo])
     anchor = points[lo]
-    // даже без видимости вперёд соседняя клетка - минимальный шаг:
-    // её ребро уже проверено поиском или свободно по построению маски near
     index = lo + 1
   }
   result.push(points[last])
   return result
 }
 
-// A* по сетке 25 px. Статика заранее разложена в маски (navigation.ts):
-// точная проверка отрезка нужна только у самых препятствий,
-// а её вердикт для ребра кэшируется в сетке - группа юнитов и повторные
-// приказы идут по тому же коридору без пересчёта геометрии
 export const findPath = (
     from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: PathOptions = {},
 ): Point[] => {
@@ -117,9 +101,6 @@ export const findPath = (
   const grid = withDynamicBlockers(navigationGrid(objects, margin, options.terrain, options.terrainMap), blockers, margin)
   const { blocked, hidden, near, edge, cols, rows } = grid
 
-  // Проверка отрезка делится на статику и динамику. Статический вердикт зависит
-  // только от ключа сетки (объекты, margin, местность), поэтому живёт в кэше edge;
-  // юниты и зарезервированные места проверяются на месте - они живут один приказ
   const dynamicFree = (a: Point, b: Point) => isSweepBlockersFree(a, b, blockers, margin)
   const staticFree = (a: Point, b: Point) => isSegmentFreeStatic(a, b, objects, margin, {
     terrain: options.terrain, terrainMap: options.terrainMap,
@@ -129,7 +110,6 @@ export const findPath = (
     return []
   }
 
-  // Старт между узлами соединяем с сеткой только свободными отрезками
   const seeds: number[] = []
   const startCell = pointToCell(grid, from)
   const startCol = startCell % cols
@@ -146,17 +126,13 @@ export const findPath = (
       }
     }
   }
-  // Старт в зоне перекрытия выходит наружу, компоненты для него не определены
   const startComponents = new Set(seeds.map((cell) => grid.component[cell]))
   const knownStart = seeds.length > 0 && !startComponents.has(-1)
 
-  // Занятую цель заменяем ближайшей свободной точкой
   let goal = findNearestFreePosition(
       { objects, units: options.units ?? [], terrainMap: options.terrainMap }, squareFootprint(to, margin),
       { ...options, accept: (point) => !isBlocked(point, objects, margin, options) },
   )
-  // Цель в другой компоненте недостижима: не обходим всю карту, а сразу решаем,
-  // отказать в приказе или остановиться у ближайшей достижимой клетки к цели
   if (knownStart && (!goal || !startComponents.has(componentAt(grid, goal)))) {
     if (options.allowPartial === false) {
       return []
@@ -183,7 +159,6 @@ export const findPath = (
     open.push({ cell, cost: cost[cell], priority: cost[cell] + distance(point, goal) })
   }
 
-  // Переиспользуемые точки клеток: проверки отрезка их только читают
   const cellPt: Point = { x: 0, y: 0 }
   const nextPt: Point = { x: 0, y: 0 }
   let best = -1
@@ -192,7 +167,6 @@ export const findPath = (
   while (open.length) {
     const entry = open.pop()
     const cell = entry.cell
-    // Более короткий путь мог добавить новую запись того же узла: обрабатываем только свежую
     if (!closed[cell] && entry.cost === cost[cell]) {
       closed[cell] = 1
       const col = cell % cols
@@ -219,13 +193,9 @@ export const findPath = (
           const nextRow = row + dy
           const next = cell + dy * cols + dx
           const nextCost = cost[cell] + (dx && dy ? STEP * Math.SQRT2 : STEP)
-          // В зону перекрытия можно только выйти из неё, но не войти снаружи
           const visitable = (dx || dy) && nextCol >= 0 && nextCol < cols && nextRow >= 0 && nextRow < rows &&
               !closed[next] && !blocked[next] && !(hidden[next] && !hidden[cell]) && nextCost < cost[next]
           if (visitable) {
-            // Вдали от препятствий ребро свободно по построению маски. У препятствий
-            // динамику (юниты) проверяем по месту, статику берём из кэша сетки.
-            // Направление канонизируем к четырём (E, SE, S, SW): обратное ребро - та же пара клеток
             let edgeFree = true
             if (near[cell] || near[next]) {
               cellPt.x = px
@@ -260,7 +230,6 @@ export const findPath = (
     }
   }
 
-  // Для недостижимой цели возвращаем частичный путь, только если он разрешён
   if (best === -1 || (!reached && options.allowPartial === false)) {
     return []
   }

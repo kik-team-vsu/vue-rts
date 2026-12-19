@@ -1,11 +1,8 @@
-// Основные функции для определния положения в пространстве и наложения юнитов и зданий
-
 import { MAP, OBJECT_TYPES, UNIT_TYPES } from './config'
 import { worldToScreen } from './coords'
 import type { TerrainMap } from './terrain'
 import type { Point, StaticObject, Unit } from './types'
 
-// Основание на земле: центр и половины размеров в мировых координатах
 export interface Footprint {
   position: Point
   halfWidth: number
@@ -15,19 +12,17 @@ export interface Footprint {
 export interface CollisionWorld {
   objects: readonly StaticObject[]
   units: readonly Unit[]
-  terrainMap?: TerrainMap // карта местности сценария, без неё - чистая суша
+  terrainMap?: TerrainMap
 }
 
 export interface CollisionOptions {
-  ignoreId?: number // сам движущийся юнит не считается препятствием
-  reserved?: readonly Footprint[] // цели, уже назначенные в этом групповом приказе
+  ignoreId?: number
+  reserved?: readonly Footprint[]
 }
 
-// Допуск на погрешности вычислений у общей границы
 export const COLLISION_EPSILON = 1e-7
 export const SEARCH_STEP = MAP.cell / 2
 
-// Юнит занимает квадрат по ширине; высота спрайта не влияет на проходимость
 export const unitFootprint = (unit: Unit): Footprint => ({
   position: unit.position,
   halfWidth: UNIT_TYPES[unit.type]?.width / 2,
@@ -44,7 +39,6 @@ export const squareFootprint = (position: Point, margin: number): Footprint => (
   position, halfWidth: margin, halfHeight: margin,
 })
 
-// Точка внутри основания статичного объекта (в его прямоугольнике width × height)
 export const isInsideFootprint = (object: StaticObject, point: Point): boolean => {
   const type = OBJECT_TYPES[object.type]
   return Math.abs(object.position.x - point.x) < type.width / 2 &&
@@ -61,15 +55,11 @@ export const isInsideMap = (area: Footprint, mapSize: { width: number; height: n
     Math.abs(area.position.x) + area.halfWidth <= mapSize.width / 2 + COLLISION_EPSILON &&
     Math.abs(area.position.y) + area.halfHeight <= mapSize.height / 2 + COLLISION_EPSILON
 
-// Касание гранями разрешено, пересечение внутренних областей запрещено
 export const overlaps = (a: Footprint, b: Footprint): boolean =>
   Math.abs(a.position.x - b.position.x) < a.halfWidth + b.halfWidth - COLLISION_EPSILON &&
   Math.abs(a.position.y - b.position.y) < a.halfHeight + b.halfHeight - COLLISION_EPSILON
 
-// Расширяем препятствие на размер основания и проверяем отрезок его центра.
-// Так обнаруживаются и столкновения между началом и концом кадра.
 const segmentIntersectsObstacle = (from: Point, to: Point, area: Footprint, obstacle: Footprint): boolean => {
-  // Интервал долей пути [0, 1], в котором центр находится внутри препятствия
   let enter = 0
   let leave = 1
   for (const axis of ['x', 'y'] as const) {
@@ -96,7 +86,6 @@ const segmentIntersectsObstacle = (from: Point, to: Point, area: Footprint, obst
   return enter < leave
 }
 
-// Проход мимо статичных объектов (мосты пропускаем, свой id не мешает)
 export const objectsSweepFree = (
   objects: readonly StaticObject[], from: Point, to: Point, area: Footprint,
   scratch: Footprint, ignoreId?: number,
@@ -117,7 +106,6 @@ export const objectsSweepFree = (
   return true
 }
 
-// Проход мимо готовых оснований: зарезервированные цели, юниты из приказа
 export const sweepFootprintsFree = (
   footprints: readonly Footprint[], from: Point, to: Point, area: Footprint,
 ): boolean => {
@@ -129,7 +117,6 @@ export const sweepFootprintsFree = (
   return true
 }
 
-// Занятость вычисляется по текущему миру без отдельного кэша
 export const isAreaFree = (world: CollisionWorld, area: Footprint, options: CollisionOptions = {}): boolean => {
   if (!isInsideMap(area, world.terrainMap ?? MAP)) {
     return false
@@ -177,8 +164,6 @@ export const clampFootprintToMap = (area: Footprint, mapSize: { width: number; h
   y: Math.max(-mapSize.height / 2 + area.halfHeight, Math.min(mapSize.height / 2 - area.halfHeight, area.position.y)),
 })
 
-// Поиск свободного места на сетке; accept добавляет правила местности и навигации.
-// Обход ограничен размером карты.
 export const findNearestFreePosition = (
     world: CollisionWorld,
     area: Footprint,
@@ -196,7 +181,7 @@ export const findNearestFreePosition = (
   }
 
   let best: Point | null = null
-  let bestDistance = Infinity // квадрат расстояния до лучшего кандидата
+  let bestDistance = Infinity
   const visit = (dx: number, dy: number) => {
     const distance = (dx * dx + dy * dy) * SEARCH_STEP ** 2
     if (distance >= bestDistance) {
@@ -210,11 +195,9 @@ export const findNearestFreePosition = (
   }
   const rings = Math.ceil(Math.max(mapSize.width, mapSize.height) / SEARCH_STEP)
   for (let ring = 1; ring <= rings; ring++) {
-    // Следующие кольца уже дальше лучшего кандидата
     if ((ring * SEARCH_STEP) ** 2 > bestDistance) {
       break
     }
-    // Обходим только периметр кольца
     for (let offset = -ring; offset <= ring; offset++) {
       visit(-ring, offset)
       visit(ring, offset)
@@ -227,7 +210,6 @@ export const findNearestFreePosition = (
   return best
 }
 
-// Прямоугольник на экране в пикселях (например, рамка выделения)
 export interface ScreenBox {
   left: number
   top: number
@@ -235,7 +217,6 @@ export interface ScreenBox {
   height: number
 }
 
-// id юнитов, попавших в рамку на экране. Проверяется точка юнита на экране
 export const unitIdsInsideBox = (
   units: readonly Unit[], box: ScreenBox, camera: Point, viewport: { width: number, height: number },
 ): number[] =>

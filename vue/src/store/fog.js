@@ -99,7 +99,6 @@ export default {
     },
   },
   mutations: {
-    // Новый сценарий: вся карта закрыта у всех групп
     [MUTATIONS.RESET]: (state, groups) => {
       state.grids = markRaw({})
       state.memory = markRaw({})

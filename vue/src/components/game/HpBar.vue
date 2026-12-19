@@ -1,4 +1,3 @@
-<!-- Компонент для отрисоки полоски жизней  -->
 <template>
   <div class="hp-bar" :style="barStyle">
     <div class="hp-bar__fill" :style="fillStyle" />
@@ -9,9 +8,6 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 
-// полоска жизней над объектом, рамка - цвет группы
-// offset - на сколько пикселей объект поднимается над точкой привязки (стены + крыша у зданий)
-// width - ширина полоски в пикселях
 const props = withDefaults(defineProps<{
   hp: number
   maxHp: number

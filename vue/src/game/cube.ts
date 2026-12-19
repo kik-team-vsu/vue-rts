@@ -1,5 +1,3 @@
-// Расчёт граней 3D-изометрического куба для отрисовки пеших юнитов
-
 import { worldToScreen } from './coords'
 
 export type CubeSide = 'front' | 'right' | 'back' | 'left'
@@ -14,8 +12,6 @@ export interface IsoCubeGeometry {
     topStyle: Record<string, string>
 }
 
-// Строит 3D-изометрический куб (4 вертикальные грани + верх) с центром основания в (0, 0)
-// и поворотом angle в мировых радианах
 export const buildIsoCube = (
     size: number,
     height: number,
@@ -29,7 +25,6 @@ export const buildIsoCube = (
     const rx = -fy
     const ry = fx
 
-    // 4 угла основания куба в мировых координатах относительно центра юнита
     const fl = worldToScreen({ x: half * fx - half * rx, y: half * fy - half * ry })
     const fr = worldToScreen({ x: half * fx + half * rx, y: half * fy + half * ry })
     const br = worldToScreen({ x: -half * fx + half * rx, y: -half * fy + half * ry })
@@ -49,9 +44,7 @@ export const buildIsoCube = (
 
     const walls: CubeFace[] = []
     for (const edge of edges) {
-        // В изометрии грань обращена к камере, если сумма координат её внешней нормали > 0
         if (edge.normal.x + edge.normal.y > 0.01) {
-            // Рисуем грань слева направо по экрану (от edge.to к edge.from)
             const dx = edge.from.x - edge.to.x
             const dy = edge.from.y - edge.to.y
             walls.push({

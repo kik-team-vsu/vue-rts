@@ -1,4 +1,3 @@
-<!-- Компонент для превью постройки зданий -->
 <template>
   <div
       class="building-preview"
@@ -69,11 +68,9 @@ const labelStyle = computed(() => ({
         linear-gradient(to right, currentColor 1px, transparent 1px),
         linear-gradient(to bottom, currentColor 1px, transparent 1px);
 
-    // ромбовидный след на карте
     @include iso-flat;
   }
 
-  // призрак постройки полупрозрачен, как недостроенное здание
   &__model {
     opacity: $ghost-opacity;
   }

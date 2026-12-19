@@ -1,5 +1,3 @@
-// Туман войны
-
 import { MAP, OBJECT_TYPES, UNIT_TYPES } from './config'
 import type { Footprint } from './spatial'
 import type { DisplayObject, Point, StaticObject, Unit } from './types'

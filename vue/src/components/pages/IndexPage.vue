@@ -1,10 +1,9 @@
-<!-- Главная страница -->
 <template>
   <div class="index-page">
-    <RouterLink class="start-button" :to="{ name: $routes.GAME }">
+    <RouterLink class="index-page__button" :to="{ name: $routes.GAME }">
       Начать игру!
     </RouterLink>
-    <RouterLink class="start-button" :to="{ name: $routes.EDITOR }">
+    <RouterLink class="index-page__button" :to="{ name: $routes.EDITOR }">
       Редактор карт
     </RouterLink>
   </div>
@@ -25,7 +24,7 @@
   padding: 24px;
 }
 
-.start-button {
+.index-page__button {
   font-size: 36px;
   color: $accent;
   text-decoration: none;
