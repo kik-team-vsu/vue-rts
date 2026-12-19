@@ -133,8 +133,6 @@ export default {
     [MUTATIONS.SET_VIEWER]: (state, group) => {
       state.viewer = group
     },
-    // Восстановление тумана войны из сохранения (слот)
-    // saved.grids и saved.memory уже десериализованы (объекты с Map внутри) в save.js
     [MUTATIONS.RESTORE]: (state, saved) => {
       state.enabled = saved.enabled
       state.viewer = saved.viewer

@@ -54,14 +54,12 @@ export default {
       }
       else row.killedUnits++
     },
-    // Восстановление статистики из сохранения (слот)
     [MUTATIONS.RESTORE]: (state, saved) => {
       state.groups = saved.groups
       state.lastHit = saved.lastHit
     },
   },
   actions: {
-    // Новая партия: счётчики с нуля для всех групп сценария
     reset: ({ commit, rootGetters }) => {
       commit(MUTATIONS.RESET, rootGetters['world/getAliveGroups'])
     },

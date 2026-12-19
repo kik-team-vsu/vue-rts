@@ -132,14 +132,12 @@ export default {
         event.target = target
       }
     },
-    // Восстановление активных событий из сохранения (слот)
     [MUTATIONS.RESTORE]: (state, saved) => {
       state.list = saved.list
       state.nextId = saved.nextId
     },
   },
   actions: {
-    // Убираем только атаки новых союзников, сохраняя порядок остальных приказов
     stopAlliedAttacks: ({ state, rootGetters, commit, dispatch }) => {
       const attacks = state.list.filter((event) => event.type === 'attack')
       for (const event of attacks) {

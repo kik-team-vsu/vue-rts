@@ -3,14 +3,12 @@ import { markRaw } from 'vue'
 const PREFIX = 'vue-rts-save-'
 const SLOT_COUNT = 5
 
-// Convertir Map -> Array pour JSON (fog.grids et fog.memory sont des Map markRaw)
 function mapToArray(map) {
   if (!map) return []
   if (map instanceof Map) return Array.from(map.entries())
   return Object.entries(map)
 }
 
-// Convertir Array -> Map
 function arrayToMap(arr) {
   if (!arr || !Array.isArray(arr)) return new Map()
   return new Map(arr)

@@ -302,11 +302,9 @@ export default {
                 job.elapsed += secondsPassed
             })
         },
-        // Задание снято: здание построено или исчезло
         [MUTATIONS.REMOVE_CONSTRUCTION]: (state, objectId) => {
             state.constructions = state.constructions.filter((job) => job.objectId !== objectId)
         },
-        // Восстановление состояния мира из сохранения
         [MUTATIONS.RESTORE]: (state, saved) => {
             state.objects = saved.objects
             state.units = saved.units
@@ -318,11 +316,9 @@ export default {
         },
     },
     actions: {
-        // Расставить объекты и местность сценария
         load: ({commit}, scenario) => {
             commit(MUTATIONS.LOAD, scenario)
         },
-        // Возвращает true при добавлении и false при отказе (для спавна и стройки)
         addObject: ({state, commit, rootState, rootGetters}, payload) => {
             if (!isActive(rootState, rootGetters) || !payload || !canAddObject(state, payload)) {
               return false
@@ -333,24 +329,18 @@ export default {
             commit(MUTATIONS.ADD_OBJECT, payload)
             return true
         },
-        // Спавн: выбранное здание начинает создавать юнита типа unitType.
-        // Юнит появится рядом со зданием через UNIT_TYPES[unitType].buildSeconds секунд -
-        // До этого на здании и кнопке растёт полоса прогресса (updateProduction)
         spawnUnit: ({state, commit, getters, rootGetters}, unitType) => {
             const building = rootGetters['selection/getSelected']
             if (!building || !Object.hasOwn(OBJECT_TYPES, building.type) || !Object.hasOwn(UNIT_TYPES, unitType)) {
                 return false
             }
             const spawns = OBJECT_TYPES[building.type].spawns ?? []
-            // Одно задание на здание: пока идёт производство, новое не начнём
             if (!spawns.includes(unitType) || state.production.some((job) => job.buildingId === building.id)) {
                 return false
             }
-            // Недостроенное здание пока не создаёт юнитов
             if (getters.getConstructionByObject(building.id)) {
                 return false
             }
-            // Лимит юнитов этого типа у группы здания достигнут
             if (getters.countUnitsOfType(building.group, unitType) >= UNIT_TYPES[unitType].maxPerGroup) {
                 return false
             }

@@ -41,8 +41,7 @@
           @click="() => openEditor()">
         Открыть редактор карт
       </button>
-      <!-- Кнопка загрузки сохранений в главном меню -->
-      <button class="game-controls__button" @mousedown.prevent @click="toggleSaveMenu">
+      <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">
         Загрузить сохранение
       </button>
     </div>
@@ -64,8 +63,7 @@
             @mousedown.prevent @click="togglePanel('diplomacy')">Дипломатия</button>
         <button v-if="!isGameOver" class="game-controls__button" :aria-expanded="panel === 'stats'"
             @mousedown.prevent @click="togglePanel('stats')">Статистика</button>
-        <!-- Кнопка сохранения в игре -->
-        <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="toggleSaveMenu">
+        <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">
           Сохранения
         </button>
         <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => togglePause()">
@@ -87,15 +85,13 @@
         <div v-if="winner">Победила нация: {{ winnerName }}</div>
         <div v-else>{{ modeInfo.drawText }}</div>
         <GameStats />
-        <button class="game-controls__button" @mousedown.prevent @click="toggleSaveMenu">
+        <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">
           Сохранения
         </button>
         <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Начать заново</button>
         <button class="game-controls__button" @mousedown.prevent @click="() => openMenu()">Меню</button>
       </div>
     </template>
-
-    <!-- Модальное окно сохранений -->
     <div v-if="saveOpen" class="game-controls__save-overlay">
       <div class="game-controls__save-box">
         <SaveMenu />
