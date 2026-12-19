@@ -72,21 +72,27 @@ export default {
       state.started = false
       state.paused = false
     },
-    // Время сценария идёт вперёд, наступившие события убираются из очереди сценария
     [MUTATIONS.ADVANCE_SCENARIO]: (state, secondsPassed) => {
       state.scenarioTime += secondsPassed
       state.pendingEvents = state.pendingEvents.filter((e) => e.at > state.scenarioTime)
     },
+    RESTORE: (state, saved) => {
+      state.started = saved.started
+      state.paused = saved.paused
+      state.scenarioTime = saved.scenarioTime
+      state.pendingEvents = saved.pendingEvents
+      state.scenarioId = saved.scenarioId
+      state.mode = saved.mode
+      state.economyGoal = saved.economyGoal
+    },
   },
   actions: {
-    // Пауза: нажали - стоим, ещё раз - продолжаем
     togglePause: ({ state, commit, dispatch }) => {
       commit(MUTATIONS.SET_PAUSED, !state.paused)
       if (state.paused) {
         dispatch('construction/cancel', null, { root: true })
       }
     },
-    // Выбрать режим игры в меню; если такого режима нет, ничего не делаем
     setMode: ({ commit }, mode) => {
       if (GAME_MODES.some((m) => m.id === mode)) {
         commit(MUTATIONS.SET_MODE, mode)

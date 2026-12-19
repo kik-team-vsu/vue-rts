@@ -3,7 +3,6 @@ import { SCENARIOS } from '@/game/scenarios'
 import { allianceDecision, getNationStrengths } from '@/game/diplomacy'
 import { areEnemyNations, getScenarioNations } from '@/game/nations'
 
-// Одна запись на пару независимо от того, кто предложил союз
 const pairKey = (a, b) => a < b ? `${a}:${b}` : `${b}:${a}`
 
 export default {
@@ -48,6 +47,10 @@ export default {
         delete state.alliances[key]
       }
     },
+    RESTORE: (state, saved) => {
+      state.list = saved.list
+      state.alliances = saved.alliances
+    },
   },
   actions: {
     offerAlliance: ({ getters, commit, dispatch }, { from, to }) => {
@@ -75,7 +78,6 @@ export default {
     load: ({ commit, dispatch }, scenario) => {
       const nations = getScenarioNations(scenario)
       commit('SET_NATIONS', nations)
-      // Старый выбор строительства не должен переноситься в другой сценарий
       const group = nations.find((nation) => nation.id === PLAYER_GROUP)?.id ?? nations[0]?.id
       if (group !== undefined) {
         dispatch('construction/setGroup', group, { root: true })

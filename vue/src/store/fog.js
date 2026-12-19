@@ -8,6 +8,7 @@ const MUTATIONS = {
   UPDATE: 'UPDATE',
   SET_ENABLED: 'SET_ENABLED',
   SET_VIEWER: 'SET_VIEWER',
+  RESTORE: 'RESTORE',
 }
 
 const gridOf = (state, group) => {
@@ -131,6 +132,13 @@ export default {
     },
     [MUTATIONS.SET_VIEWER]: (state, group) => {
       state.viewer = group
+    },
+    [MUTATIONS.RESTORE]: (state, saved) => {
+      state.enabled = saved.enabled
+      state.viewer = saved.viewer
+      state.version = saved.version
+      state.grids = markRaw(saved.grids)
+      state.memory = markRaw(saved.memory)
     },
   },
   actions: {

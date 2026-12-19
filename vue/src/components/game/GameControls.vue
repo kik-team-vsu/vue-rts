@@ -41,6 +41,9 @@
           @click="() => openEditor()">
         Открыть редактор карт
       </button>
+      <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">
+        Загрузить сохранение
+      </button>
     </div>
 
     <template v-else>
@@ -60,6 +63,9 @@
             @mousedown.prevent @click="togglePanel('diplomacy')">Дипломатия</button>
         <button v-if="!isGameOver" class="game-controls__button" :aria-expanded="panel === 'stats'"
             @mousedown.prevent @click="togglePanel('stats')">Статистика</button>
+        <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">
+          Сохранения
+        </button>
         <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => togglePause()">
           {{ paused ? 'Продолжить' : 'Пауза' }}
         </button>
@@ -79,10 +85,19 @@
         <div v-if="winner">Победила нация: {{ winnerName }}</div>
         <div v-else>{{ modeInfo.drawText }}</div>
         <GameStats />
+        <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">
+          Сохранения
+        </button>
         <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Начать заново</button>
         <button class="game-controls__button" @mousedown.prevent @click="() => openMenu()">Меню</button>
       </div>
     </template>
+    <div v-if="saveOpen" class="game-controls__save-overlay">
+      <div class="game-controls__save-box">
+        <SaveMenu />
+        <button class="game-controls__button" @mousedown.prevent @click="saveOpen = false">Закрыть</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -94,6 +109,7 @@ import { ROUTES } from '@/router/index.js'
 import { allScenarios } from '@/game/scenarios'
 import GameStats from '@/components/game/GameStats.vue'
 import DiplomacyPanel from '@/components/game/DiplomacyPanel.vue'
+import SaveMenu from '@/components/SaveMenu.vue'
 import { GAME_MODES, RESOURCE_NAMES, getModeInfo } from '@/game/modes'
 import type { EconomyGoal, GameMode } from '@/game/modes'
 import type { Nation, ResourceType } from '@/game/types'
@@ -104,8 +120,12 @@ const scenarios = allScenarios
 const openEditor = () => router.push({ name: ROUTES.EDITOR })
 type Panel = 'stats' | 'diplomacy'
 const panel = ref<Panel | null>(null)
+const saveOpen = ref(false)
 const togglePanel = (name: Panel) => {
   panel.value = panel.value === name ? null : name
+}
+const toggleSaveMenu = () => {
+  saveOpen.value = !saveOpen.value
 }
 const modes = GAME_MODES
 const resourceNames = RESOURCE_NAMES
@@ -289,6 +309,27 @@ onUnmounted(() => {
       gap: 10px;
       pointer-events: auto;
     }
+  }
+
+  &__save-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.5);
+    pointer-events: auto;
+    z-index: 100;
+  }
+
+  &__save-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border-radius: $banner-radius;
+    background: $banner-background;
+    color: $panel-text-color;
   }
 }
 </style>

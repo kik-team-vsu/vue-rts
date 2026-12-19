@@ -22,6 +22,7 @@ const MUTATIONS = {
   SET_NEXT: 'SET_NEXT',
   SET_TARGET: 'SET_TARGET',
   SET_EVENT_TARGET: 'SET_EVENT_TARGET',
+  RESTORE: 'RESTORE',
 }
 
 const EVENT_STATUS = {
@@ -131,9 +132,12 @@ export default {
         event.target = target
       }
     },
+    [MUTATIONS.RESTORE]: (state, saved) => {
+      state.list = saved.list
+      state.nextId = saved.nextId
+    },
   },
   actions: {
-    // Убираем только атаки новых союзников, сохраняя порядок остальных приказов
     stopAlliedAttacks: ({ state, rootGetters, commit, dispatch }) => {
       const attacks = state.list.filter((event) => event.type === 'attack')
       for (const event of attacks) {
