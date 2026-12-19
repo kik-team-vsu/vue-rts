@@ -6,6 +6,10 @@ import events from './events'
 import camera from './camera'
 import engine from './engine'
 import construction from './construction'
+import stats from './stats'
+import nations from './nations'
+import fog from './fog'
+import save from './save'
 
 export default createStore({
   modules: {
@@ -16,5 +20,9 @@ export default createStore({
     camera,
     engine,
     construction,
+    stats,
+    nations,
+    fog,
+    save,
   },
 })

@@ -1,5 +1,3 @@
-// Основные функции для поддержки обхода препятствий (зданий, непроходимых гор, воды - для сухопотных юнитов)
-
 import { OBJECT_TYPES } from './config'
 import { ISO_SCALE } from './coords'
 import { isAreaFree, isInsideMap, objectsSweepFree, squareFootprint, sweepFootprintsFree, unitFootprint } from './spatial'
@@ -10,8 +8,8 @@ import type { Point, StaticObject, TerrainType, Unit } from './types'
 
 export interface NavigationOptions extends CollisionOptions {
   units?: readonly Unit[]
-  terrain?: TerrainType | 'both' // где ходит юнит, undefined - по суше и воде
-  terrainMap?: TerrainMap // карта местности сценария: реки, озёра, горы
+  terrain?: TerrainType | 'both'
+  terrainMap?: TerrainMap
 }
 
 const isTerrainFree = (
@@ -19,8 +17,6 @@ const isTerrainFree = (
   bridges: readonly Footprint[] = [],
 ): boolean => isFootprintTerrainPassable(squareFootprint(point, margin), map, terrain, bridges)
 
-// Высокие объекты для зон перекрытия: их форма не зависит от margin, считаем один раз
-// на массив объектов (он заменяется целиком при загрузке сценария и удалении - как bridgesOf)
 interface TallShape {
   x: number
   y: number
@@ -36,22 +32,21 @@ const tallShapes = (objects: readonly StaticObject[]): TallShape[] => {
     shapes = []
     for (const object of objects) {
       const type = OBJECT_TYPES[object.type]
-      // без wallHeight у объекта нет зоны перекрытия; неизвестный тип пропускаем
-      if (!type?.wallHeight) continue
-      shapes.push({
-        x: object.position.x,
-        y: object.position.y,
-        halfWidth: type.width / 2,
-        halfHeight: type.height / 2,
-        hidden: (type.wallHeight + (type.roofHeight ?? 0)) / ISO_SCALE,
-      })
+      if (type?.wallHeight) {
+        shapes.push({
+          x: object.position.x,
+          y: object.position.y,
+          halfWidth: type.width / 2,
+          halfHeight: type.height / 2,
+          hidden: (type.wallHeight + (type.roofHeight ?? 0)) / ISO_SCALE,
+        })
+      }
     }
     tallCache.set(objects, shapes)
   }
   return shapes
 }
 
-// Область, где высокий объект закрывает юнита в изометрии
 export const isHidden = (point: Point, objects: readonly StaticObject[], margin: number): boolean => {
   for (const shape of tallShapes(objects)) {
     const x = point.x - shape.x
@@ -60,30 +55,33 @@ export const isHidden = (point: Point, objects: readonly StaticObject[], margin:
     const halfHeight = shape.halfHeight + margin
     const tMin = Math.max(0, -halfWidth - x, -halfHeight - y)
     const tMax = Math.min(shape.hidden, halfWidth - x, halfHeight - y)
-    if (tMin < tMax) return true
+    if (tMin < tMax) {
+      return true
+    }
   }
   return false
 }
 
-// Навигация учитывает основание объекта, тип местности юнита и зону визуального перекрытия
 export const isBlocked = (
   point: Point, objects: readonly StaticObject[], margin: number, options: NavigationOptions = {},
 ): boolean => !isAreaFree({ objects, units: options.units ?? [] }, squareFootprint(point, margin), options) ||
   isHidden(point, objects, margin) ||
   !isTerrainFree(point, margin, options.terrain, options.terrainMap ?? EMPTY_TERRAIN, bridgesOf(objects))
 
-// Для зон перекрытия достаточно шага 5 мировых пикселей
 const HIDDEN_STEP = 5
 
-// Статическая часть проверки отрезка: статичные объекты, местность и зоны перекрытия.
 export const isSegmentFreeStatic = (
-  from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: NavigationOptions = {},
+    from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: NavigationOptions = {},
 ): boolean => {
-  const area = squareFootprint(from, margin)
-  if (!isInsideMap(area) || !isInsideMap({ ...area, position: to })) return false
-  const scratch: Footprint = { position: { x: 0, y: 0 }, halfWidth: 0, halfHeight: 0 }
-  if (!objectsSweepFree(objects, from, to, area, scratch, options.ignoreId)) return false
   const map = options.terrainMap ?? EMPTY_TERRAIN
+  const area = squareFootprint(from, margin)
+  if (!isInsideMap(area, map) || !isInsideMap({ ...area, position: to }, map)) {
+    return false
+  }
+  const scratch: Footprint = { position: { x: 0, y: 0 }, halfWidth: 0, halfHeight: 0 }
+  if (!objectsSweepFree(objects, from, to, area, scratch, options.ignoreId)) {
+    return false
+  }
   const bridges = bridgesOf(objects)
   let stepTerrain = map.hasSolid
   if (!stepTerrain && options.terrain === 'water') {
@@ -95,7 +93,9 @@ export const isSegmentFreeStatic = (
       bridge.position.x - bridge.halfWidth <= x1 &&
       bridge.position.y + bridge.halfHeight >= y0 &&
       bridge.position.y - bridge.halfHeight <= y1)
-    if (!spanned) return false
+    if (!spanned) {
+      return false
+    }
     stepTerrain = true
   }
   const count = Math.ceil(Math.sqrt((to.x - from.x) ** 2 + (to.y - from.y) ** 2) / HIDDEN_STEP)
@@ -106,16 +106,20 @@ export const isSegmentFreeStatic = (
     const t = i / count
     probe.x = from.x + (to.x - from.x) * t
     probe.y = from.y + (to.y - from.y) * t
-    if (stepTerrain && !isFootprintTerrainPassable(probeArea, map, options.terrain, bridges)) return false
-    // Из визуальной зоны разрешён выход; физическое наложение проверено выше
+    if (stepTerrain && !isFootprintTerrainPassable(probeArea, map, options.terrain, bridges)) {
+      return false
+    }
     const hidden = isHidden(probe, objects, margin)
-    if (hidden && !leaving) return false
-    if (!hidden) leaving = false
+    if (hidden && !leaving) {
+      return false
+    }
+    if (!hidden) {
+      leaving = false
+    }
   }
   return true
 }
 
-// Динамическая часть: живые юниты и зарезервированные в этом приказе места
 export const isSweepBlockersFree = (
   from: Point, to: Point, blockers: readonly Footprint[], margin: number,
 ): boolean => sweepFootprintsFree(blockers, from, to, squareFootprint(from, margin))
