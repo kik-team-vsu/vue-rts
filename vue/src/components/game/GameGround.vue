@@ -17,20 +17,29 @@ import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { MAP } from '@/game/config'
 import { CELL_LAKE, CELL_MOUNTAIN, CELL_RIVER_H, CELL_RIVER_V, CELL_SAND, terrainRects } from '@/game/terrain'
-import type { TerrainRect } from '@/game/terrain'
+import type { TerrainMap, TerrainRect } from '@/game/terrain'
 
 // Плитка текстуры местности
 const TEXTURE_SIZE = 250
 
+const props = defineProps<{
+  terrainMap?: TerrainMap
+}>()
+
 const store = useStore()
 
-const groundStyle = {
-  left: -MAP.width / 2 + 'px',
-  top: -MAP.height / 2 + 'px',
-  width: MAP.width + 'px',
-  height: MAP.height + 'px',
-  backgroundSize: `${MAP.cell}px ${MAP.cell}px, ${MAP.cell}px ${MAP.cell}px, ${TEXTURE_SIZE}px ${TEXTURE_SIZE}px`,
-}
+const activeMap = computed<TerrainMap>(() => props.terrainMap ?? store.getters['world/getTerrainMap'])
+
+const groundStyle = computed(() => {
+  const { width, height } = activeMap.value
+  return {
+    left: -width / 2 + 'px',
+    top: -height / 2 + 'px',
+    width: width + 'px',
+    height: height + 'px',
+    backgroundSize: `${MAP.cell}px ${MAP.cell}px, ${MAP.cell}px ${MAP.cell}px, ${TEXTURE_SIZE}px ${TEXTURE_SIZE}px`,
+  }
+})
 
 // класс рендера по коду клетки: суша не рисуется - под ней видна трава земли
 const RUN_CLASS: Record<number, string> = {
@@ -49,15 +58,16 @@ interface TerrainRun extends TerrainRect {
 
 // Местность: прямоугольники одинаковых клеток (склейка карты - terrainRects в terrain.ts)
 const terrainRuns = computed<TerrainRun[]>(() =>
-  terrainRects(store.getters['world/getTerrainMap']).flatMap((rect) => {
-    const cls = RUN_CLASS[rect.code] ?? ''
-    return cls ? [{ ...rect, cls, key: `${rect.code}:${rect.col}:${rect.row}` }] : []
-  }))
+    terrainRects(activeMap.value).flatMap((rect) => {
+      const cls = RUN_CLASS[rect.code] ?? ''
+      return cls ? [{ ...rect, cls, key: `${rect.code}:${rect.col}:${rect.row}` }] : []
+    }))
 
 // Прямоугольник в мировых координатах. Точка поворота - центр карты (мировой ноль)
 const runStyle = (run: TerrainRun) => {
-  const left = -MAP.width / 2 + run.col * MAP.cell
-  const top = -MAP.height / 2 + run.row * MAP.cell
+  const { width, height } = activeMap.value
+  const left = -width / 2 + run.col * MAP.cell
+  const top = -height / 2 + run.row * MAP.cell
   return {
     left: left + 'px',
     top: top + 'px',
@@ -65,7 +75,7 @@ const runStyle = (run: TerrainRun) => {
     height: run.rows * MAP.cell + 'px',
     transformOrigin: `${-left}px ${-top}px`,
     backgroundSize: `${TEXTURE_SIZE}px ${TEXTURE_SIZE}px`,
-    backgroundPosition: `${-(left + MAP.width / 2) % TEXTURE_SIZE}px ${-(top + MAP.height / 2) % TEXTURE_SIZE}px`,
+    backgroundPosition: `${-(left + width / 2) % TEXTURE_SIZE}px ${-(top + height / 2) % TEXTURE_SIZE}px`,
   }
 }
 </script>
@@ -77,9 +87,9 @@ const runStyle = (run: TerrainRun) => {
   position: absolute;
   background-color: $ground-color;
   background-image:
-    linear-gradient(to right, $grid-line-color 1px, transparent 1px),
-    linear-gradient(to bottom, $grid-line-color 1px, transparent 1px),
-    url('../../assets/grass.svg');
+      linear-gradient(to right, $grid-line-color 1px, transparent 1px),
+      linear-gradient(to bottom, $grid-line-color 1px, transparent 1px),
+      url('../../assets/grass.svg');
 
   // ромбовидная карта
   @include iso-flat;

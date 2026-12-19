@@ -22,12 +22,18 @@ const active = computed<boolean>(() => store.getters['fog/isActive'])
 const viewer = computed<number>(() => store.getters['fog/getViewer'])
 const version = computed<number>(() => store.getters['fog/getVersion'])
 
-const style = {
-  left: -MAP.width / 2 + 'px',
-  top: -MAP.height / 2 + 'px',
-  width: MAP.width + 'px',
-  height: MAP.height + 'px',
-}
+const style = computed(() => {
+  const { cols, rows } = store.getters['world/getTerrainMap']
+  const dx = Math.max(0, (MAP.width - cols * MAP.cell) / 2)
+  const dy = Math.max(0, (MAP.height - rows * MAP.cell) / 2)
+  return {
+    left: -MAP.width / 2 + 'px',
+    top: -MAP.height / 2 + 'px',
+    width: MAP.width + 'px',
+    height: MAP.height + 'px',
+    clipPath: dx || dy ? `inset(${dy}px ${dx}px)` : undefined,
+  }
+})
 
 let image: ImageData | null = null
 

@@ -20,13 +20,17 @@ export const screenToWorld = (point: Point): Point => ({
 })
 
 // порядок отрисовки по точке на экране
-export const depthZIndex = (screenPoint: Point): number => Math.round(screenPoint.y) + MAP.width + MAP.height
+export const depthZIndex = (screenPoint: Point): number => Math.round(screenPoint.y) + 20000
 
 // ближайшая точка внутри карты (в мировых координатах)
-export const clampToMap = (point: Point): Point => ({
-  x: Math.max(-MAP.width / 2, Math.min(MAP.width / 2, point.x)),
-  y: Math.max(-MAP.height / 2, Math.min(MAP.height / 2, point.y)),
-})
+export const clampToMap = (point: Point, mapSize?: { width?: number; height?: number } | null): Point => {
+  const width = mapSize?.width ?? MAP.width
+  const height = mapSize?.height ?? MAP.height
+  return {
+    x: Math.max(-width / 2, Math.min(width / 2, point.x)),
+    y: Math.max(-height / 2, Math.min(height / 2, point.y)),
+  }
+}
 
 // Стиль div-отрезка от точки from к точке to в экранных координатах:
 // div растягивается на длину отрезка и поворачивается на его угол

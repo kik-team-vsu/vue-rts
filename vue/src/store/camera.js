@@ -9,8 +9,8 @@ const MUTATIONS = {
   SET_EDGE_SCROLL: 'SET_EDGE_SCROLL',
 }
 
-// камера не уходит за край карты
-const clampCamera = (point) => worldToScreen(clampToMap(screenToWorld(point)))
+// камера не уходит за край карты текущего сценария
+const clampCamera = (point, terrainMap) => worldToScreen(clampToMap(screenToWorld(point), terrainMap))
 
 export default {
   namespaced: true,
@@ -35,11 +35,12 @@ export default {
     },
   },
   actions: {
-    moveBy: ({ state, commit }, delta) => {
-      commit(MUTATIONS.SET_POSITION, clampCamera({ x: state.x + delta.x, y: state.y + delta.y }))
+    // сдвиг на заданное число пикселей (перетаскивание колёсиком)
+    moveBy: ({ state, commit, rootState }, delta) => {
+      commit(MUTATIONS.SET_POSITION, clampCamera({ x: state.x + delta.x, y: state.y + delta.y }, rootState.world?.terrainMap))
     },
-    centerOn: ({ commit }, worldPoint) => {
-      commit(MUTATIONS.SET_POSITION, clampCamera(worldToScreen(worldPoint)))
+    centerOn: ({ commit, rootState }, worldPoint) => {
+      commit(MUTATIONS.SET_POSITION, clampCamera(worldToScreen(worldPoint), rootState.world?.terrainMap))
     },
     setEdgeScroll: ({ state, commit }, direction) => {
       if (state.edgeScroll.x !== direction.x || state.edgeScroll.y !== direction.y) {

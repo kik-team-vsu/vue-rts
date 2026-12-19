@@ -3,7 +3,7 @@
 import { isBlocked, isSegmentFreeStatic, isSweepBlockersFree } from './obstacles'
 import type { NavigationOptions } from './obstacles'
 import {
-  cellToPoint, cellX, cellY, COLS, componentAt, nearestReachableCell, navigationGrid, pointToCell, ROWS,
+  cellToPoint, cellX, cellY, componentAt, nearestReachableCell, navigationGrid, pointToCell,
   withDynamicBlockers,
 } from './navigation'
 import { COLLISION_EPSILON, findNearestFreePosition, SEARCH_STEP, squareFootprint, unitFootprint } from './spatial'
@@ -108,14 +108,14 @@ const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => 
 // а её вердикт для ребра кэшируется в сетке - группа юнитов и повторные
 // приказы идут по тому же коридору без пересчёта геометрии
 export const findPath = (
-  from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: PathOptions = {},
+    from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: PathOptions = {},
 ): Point[] => {
   const blockers = [
     ...(options.units ?? []).filter((unit) => unit.id !== options.ignoreId).map(unitFootprint),
     ...(options.reserved ?? []),
   ]
   const grid = withDynamicBlockers(navigationGrid(objects, margin, options.terrain, options.terrainMap), blockers, margin)
-  const { blocked, hidden, near, edge } = grid
+  const { blocked, hidden, near, edge, cols, rows } = grid
 
   // Проверка отрезка делится на статику и динамику. Статический вердикт зависит
   // только от ключа сетки (объекты, margin, местность), поэтому живёт в кэше edge;
@@ -131,16 +131,16 @@ export const findPath = (
 
   // Старт между узлами соединяем с сеткой только свободными отрезками
   const seeds: number[] = []
-  const startCell = pointToCell(from)
-  const startCol = startCell % COLS
-  const startRow = Math.floor(startCell / COLS)
+  const startCell = pointToCell(grid, from)
+  const startCol = startCell % cols
+  const startRow = Math.floor(startCell / cols)
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       const col = startCol + dx
       const row = startRow + dy
-      if (col >= 0 && col < COLS && row >= 0 && row < ROWS) {
-        const cell = row * COLS + col
-        if (!blocked[cell] && free(from, cellToPoint(cell))) {
+      if (col >= 0 && col < cols && row >= 0 && row < rows) {
+        const cell = row * cols + col
+        if (!blocked[cell] && free(from, cellToPoint(grid, cell))) {
           seeds.push(cell)
         }
       }
@@ -152,8 +152,8 @@ export const findPath = (
 
   // Занятую цель заменяем ближайшей свободной точкой
   let goal = findNearestFreePosition(
-    { objects, units: options.units ?? [] }, squareFootprint(to, margin),
-    { ...options, accept: (point) => !isBlocked(point, objects, margin, options) },
+      { objects, units: options.units ?? [], terrainMap: options.terrainMap }, squareFootprint(to, margin),
+      { ...options, accept: (point) => !isBlocked(point, objects, margin, options) },
   )
   // Цель в другой компоненте недостижима: не обходим всю карту, а сразу решаем,
   // отказать в приказе или остановиться у ближайшей достижимой клетки к цели
@@ -161,8 +161,8 @@ export const findPath = (
     if (options.allowPartial === false) {
       return []
     }
-    const cell = nearestReachableCell(grid, pointToCell(goal ?? to), startComponents)
-    goal = cell === -1 ? null : cellToPoint(cell)
+    const cell = nearestReachableCell(grid, pointToCell(grid, goal ?? to), startComponents)
+    goal = cell === -1 ? null : cellToPoint(grid, cell)
   }
   if (!goal || distance(from, goal) < COLLISION_EPSILON) {
     return []
@@ -173,12 +173,12 @@ export const findPath = (
 
   const goalX = goal.x
   const goalY = goal.y
-  const cost = new Float64Array(COLS * ROWS).fill(Infinity)
-  const parent = new Int32Array(COLS * ROWS).fill(-1)
-  const closed = new Uint8Array(COLS * ROWS)
+  const cost = new Float64Array(cols * rows).fill(Infinity)
+  const parent = new Int32Array(cols * rows).fill(-1)
+  const closed = new Uint8Array(cols * rows)
   const open = new PathQueue()
   for (const cell of seeds) {
-    const point = cellToPoint(cell)
+    const point = cellToPoint(grid, cell)
     cost[cell] = distance(from, point)
     open.push({ cell, cost: cost[cell], priority: cost[cell] + distance(point, goal) })
   }
@@ -195,10 +195,10 @@ export const findPath = (
     // Более короткий путь мог добавить новую запись того же узла: обрабатываем только свежую
     if (!closed[cell] && entry.cost === cost[cell]) {
       closed[cell] = 1
-      const col = cell % COLS
-      const row = (cell - col) / COLS
-      const px = cellX(col)
-      const py = cellY(row)
+      const col = cell % cols
+      const row = (cell - col) / cols
+      const px = cellX(grid, col)
+      const py = cellY(grid, row)
       const remaining = Math.sqrt((goalX - px) ** 2 + (goalY - py) ** 2)
       if (remaining < bestDistance) {
         best = cell
@@ -217,11 +217,11 @@ export const findPath = (
         for (let dx = -1; dx <= 1; dx++) {
           const nextCol = col + dx
           const nextRow = row + dy
-          const next = cell + dy * COLS + dx
+          const next = cell + dy * cols + dx
           const nextCost = cost[cell] + (dx && dy ? STEP * Math.SQRT2 : STEP)
           // В зону перекрытия можно только выйти из неё, но не войти снаружи
-          const visitable = (dx || dy) && nextCol >= 0 && nextCol < COLS && nextRow >= 0 && nextRow < ROWS &&
-            !closed[next] && !blocked[next] && !(hidden[next] && !hidden[cell]) && nextCost < cost[next]
+          const visitable = (dx || dy) && nextCol >= 0 && nextCol < cols && nextRow >= 0 && nextRow < rows &&
+              !closed[next] && !blocked[next] && !(hidden[next] && !hidden[cell]) && nextCost < cost[next]
           if (visitable) {
             // Вдали от препятствий ребро свободно по построению маски. У препятствий
             // динамику (юниты) проверяем по месту, статику берём из кэша сетки.
@@ -265,7 +265,7 @@ export const findPath = (
     return []
   }
   const points: Point[] = []
-  for (let cell = best; cell !== -1; cell = parent[cell]) points.push(cellToPoint(cell))
+  for (let cell = best; cell !== -1; cell = parent[cell]) points.push(cellToPoint(grid, cell))
   points.reverse()
   if (reached) {
     points.push(goal)
