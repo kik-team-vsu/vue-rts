@@ -1,12 +1,8 @@
-// Рынок: обмен ресурсов группы одних на другие с комиссией
-
 import { OBJECT_TYPES } from './config'
 import type { ResourceType, StaticObject } from './types'
 
-// Комиссия
 export const MARKET_FEE = 0.2
 
-// Ценность единицы ресурса: чем реже ресурс, тем он дороже
 export const RESOURCE_VALUE: Record<ResourceType, number> = {
   wood: 1,
   stone: 1.5,
@@ -16,13 +12,12 @@ export const RESOURCE_VALUE: Record<ResourceType, number> = {
 
 export const MARKET_RESOURCES = Object.keys(RESOURCE_VALUE) as ResourceType[]
 
-// Размеры партий, которые можно отдать за одну сделку
 export const MARKET_LOTS = [10, 25, 50]
 
 export interface ExchangeQuote {
-  give: number // сколько ресурса отдаём
-  receive: number // сколько получим после комиссии (целое, округление вниз)
-  fee: number // сколько получаемого ресурса забрала комиссия (с учётом округления)
+  give: number
+  receive: number
+  fee: number
 }
 
 export const isResourceType = (value: unknown): value is ResourceType =>
@@ -33,7 +28,6 @@ export const exchangeQuote = (from: ResourceType, to: ResourceType, amount: numb
     return { give: amount, receive: 0, fee: 0 }
   }
   const gross = amount * RESOURCE_VALUE[from] / RESOURCE_VALUE[to]
-  // небольшой допуск, чтобы 7.9999999 из-за дробей не округлилось до 7
   const receive = Math.floor(gross * (1 - MARKET_FEE) + 1e-9)
   return { give: amount, receive, fee: Math.round((gross - receive) * 100) / 100 }
 }

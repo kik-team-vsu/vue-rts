@@ -1,4 +1,3 @@
-<!-- Рынок: обмен ресурсов группы рынка с комиссией -->
 <template>
   <div class="market-panel">
     <div class="market-panel__title">Рынок · комиссия {{ feePercent }}%</div>
@@ -10,7 +9,7 @@
             v-for="resource in resources"
             :key="'from-' + resource"
             class="market-panel__choice"
-            :aria-pressed="from === resource"
+            :class="{ 'market-panel__choice--active': from === resource }"
             @mousedown.prevent
             @click="chooseFrom(resource)">
           {{ RESOURCE_SHORT[resource] }} {{ stock[resource] }}
@@ -22,7 +21,7 @@
             v-for="resource in resources"
             :key="'to-' + resource"
             class="market-panel__choice"
-            :aria-pressed="to === resource"
+            :class="{ 'market-panel__choice--active': to === resource }"
             :disabled="resource === from"
             @mousedown.prevent
             @click="to = resource">
@@ -35,7 +34,7 @@
             v-for="lot in lots"
             :key="'lot-' + lot"
             class="market-panel__choice"
-            :aria-pressed="amount === lot"
+            :class="{ 'market-panel__choice--active': amount === lot }"
             @mousedown.prevent
             @click="amount = lot">
           {{ lot }}
@@ -146,7 +145,7 @@ const trade = () => {
     font-size: 13px;
     cursor: pointer;
 
-    &[aria-pressed='true'] {
+    &--active {
       background: $action-color;
       box-shadow: inset 0 0 0 2px $selected-color;
     }

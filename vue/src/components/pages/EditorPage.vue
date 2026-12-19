@@ -1,26 +1,26 @@
 <template>
-  <div class="editor">
-    <div v-if="!ready" class="editor__setup">
-      <h2>Редактор карты N × N</h2>
-      <label class="editor__field">
+  <div class="editor-page">
+    <div v-if="!ready" class="editor-page__setup">
+      <h2 class="editor-page__title">Редактор карты N × N</h2>
+      <label class="editor-page__field">
         Название сценария
-        <input v-model.trim="name" type="text" maxlength="40" placeholder="Моя карта">
+        <input class="editor-page__input" v-model.trim="name" type="text" maxlength="40" placeholder="Моя карта">
       </label>
-      <label class="editor__field">
+      <label class="editor-page__field">
         Размер карты (N × N, до 60): <b>{{ size }} × {{ size }}</b>
-        <input v-model.number="size" type="number" min="10" max="60" step="2">
+        <input class="editor-page__input" v-model.number="size" type="number" min="10" max="60" step="2">
       </label>
-      <div class="editor__row">
-        <button class="btn btn--ok" @click="() => newMap()">Создать</button>
-        <button class="btn" @click="() => goHome()">На главную</button>
+      <div class="editor-page__row">
+        <button class="editor-page__button editor-page__button--ok" @click="() => newMap()">Создать</button>
+        <button class="editor-page__button" @click="() => goHome()">На главную</button>
       </div>
-      <div v-if="savedList.length" class="editor__saved">
-        <div v-for="s in savedList" :key="s.id" class="editor__saved-item">
+      <div v-if="savedList.length" class="editor-page__saved">
+        <div v-for="s in savedList" :key="s.id" class="editor-page__saved-item">
           <span>{{ s.name }} ({{ s.size ?? 60 }}×{{ s.size ?? 60 }})</span>
-          <div class="editor__row">
-            <button class="btn" @click="() => editSaved(s)">Изм.</button>
-            <button class="btn btn--ok" @click="() => play(s)">Играть</button>
-            <button class="btn btn--del" @click="() => deleteCustomScenario(s.id)">×</button>
+          <div class="editor-page__row">
+            <button class="editor-page__button" @click="() => editSaved(s)">Изм.</button>
+            <button class="editor-page__button editor-page__button--ok" @click="() => play(s)">Играть</button>
+            <button class="editor-page__button editor-page__button--del" @click="() => deleteCustomScenario(s.id)">×</button>
           </div>
         </div>
       </div>
@@ -29,16 +29,16 @@
     <template v-else>
       <div
           ref="viewport"
-          class="editor__canvas"
+          class="editor-page__canvas"
           @mousedown.left="(e) => onMouseDown(e)"
           @mousemove="(e) => onMouseMove(e)"
           @mouseup="() => { painting = false }"
           @mouseleave="() => { painting = false }"
           @mousedown.middle.prevent="(e) => startDrag(e)"
           @contextmenu.prevent="(e) => onRightClick(e)">
-        <div class="editor__world" :style="{ transform: `translate(${-cam.x}px, ${-cam.y}px)` }">
+        <div class="editor-page__world" :style="{ transform: `translate(${-cam.x}px, ${-cam.y}px)` }">
           <GameGround :terrain-map="terrainMap" />
-          <div class="editor__layer editor__layer--objects">
+          <div class="editor-page__layer editor-page__layer--objects">
             <GameStaticObject
                 v-for="o in regularObjects"
                 :key="o.id"
@@ -47,7 +47,7 @@
                 :selected="selectedId === o.id"
                 @select="() => onSelect(o.id)" />
           </div>
-          <div class="editor__layer editor__layer--bridges">
+          <div class="editor-page__layer editor-page__layer--bridges">
             <GameStaticObject
                 v-for="b in bridgeObjects"
                 :key="b.id"
@@ -65,105 +65,105 @@
               @select="() => onSelect(u.id)" />
         </div>
 
-        <div class="editor__bar" @mousedown.stop>
+        <div class="editor-page__bar" @mousedown.stop>
           <b>{{ name || 'Без названия' }} ({{ size }}×{{ size }})</b>
-          <span v-if="hint" class="editor__hint">{{ hint }}</span>
-          <div class="editor__row">
-            <button class="btn" @click="() => { cam.x = cam.y = 0 }">Центр</button>
-            <button class="btn" @click="() => { ready = false }">Размер</button>
-            <button class="btn" @click="() => save()">Сохранить</button>
-            <button class="btn btn--ok" @click="() => saveAndPlay()">Играть</button>
-            <button class="btn" @click="() => goHome()">Выход</button>
+          <span v-if="hint" class="editor-page__hint">{{ hint }}</span>
+          <div class="editor-page__row">
+            <button class="editor-page__button" @click="() => { cam.x = cam.y = 0 }">Центр</button>
+            <button class="editor-page__button" @click="() => { ready = false }">Размер</button>
+            <button class="editor-page__button" @click="() => save()">Сохранить</button>
+            <button class="editor-page__button editor-page__button--ok" @click="() => saveAndPlay()">Играть</button>
+            <button class="editor-page__button" @click="() => goHome()">Выход</button>
           </div>
         </div>
       </div>
 
-      <aside class="editor__panel" @mousedown.stop>
-        <div class="editor__grid">
+      <aside class="editor-page__panel" @mousedown.stop>
+        <div class="editor-page__grid">
           <button
               v-for="t in TABS"
               :key="t.id"
-              :class="['btn', { 'btn--active': tab === t.id }]"
+              :class="['editor-page__button', { 'editor-page__button--active': tab === t.id }]"
               @click="() => { tab = t.id }">
             {{ t.label }}
           </button>
         </div>
 
-        <div v-if="tab === 'building' || tab === 'unit'" class="editor__col">
+        <div v-if="tab === 'building' || tab === 'unit'" class="editor-page__col">
           <button
               v-for="g in GROUPS"
               :key="g.id"
-              :class="['btn btn--group', { 'btn--active': group === g.id }]"
+              :class="['editor-page__button editor-page__button--group', { 'editor-page__button--active': group === g.id }]"
               :style="{ borderLeftColor: g.color }"
               @click="() => { group = g.id }">
             Нация {{ g.id }}
           </button>
         </div>
 
-        <div v-if="tab === 'terrain'" class="editor__grid">
+        <div v-if="tab === 'terrain'" class="editor-page__grid">
           <button
               v-for="b in BRUSHES"
               :key="b.id"
-              :class="['btn', { 'btn--active': brush === b.id }]"
+              :class="['editor-page__button', { 'editor-page__button--active': brush === b.id }]"
               @click="() => { brush = b.id }">
             {{ b.label }}
           </button>
         </div>
 
-        <div v-else-if="tab === 'building'" class="editor__grid">
+        <div v-else-if="tab === 'building'" class="editor-page__grid">
           <button
               v-for="[id, t] in buildings"
               :key="id"
-              :class="['btn', { 'btn--active': buildingId === id }]"
+              :class="['editor-page__button', { 'editor-page__button--active': buildingId === id }]"
               @click="() => { buildingId = id }">
             {{ id === 'bridge-vertical' ? `${t.name} (верт.)` : t.name }}
           </button>
         </div>
 
-        <div v-else-if="tab === 'resource'" class="editor__col">
-          <div class="editor__grid">
+        <div v-else-if="tab === 'resource'" class="editor-page__col">
+          <div class="editor-page__grid">
             <button
                 v-for="[id, t] in depositTypes"
                 :key="id"
-                :class="['btn', { 'btn--active': depositId === id }]"
+                :class="['editor-page__button', { 'editor-page__button--active': depositId === id }]"
                 @click="() => pickDeposit(id)">
               {{ t.name }}
             </button>
           </div>
-          <label class="editor__field">
+          <label class="editor-page__field">
             Запас ресурса
-            <input v-model.number="depositAmount" type="number" min="10" max="5000" step="10">
+            <input class="editor-page__input" v-model.number="depositAmount" type="number" min="10" max="5000" step="10">
           </label>
         </div>
 
-        <div v-else-if="tab === 'unit'" class="editor__col">
-          <div class="editor__grid">
+        <div v-else-if="tab === 'unit'" class="editor-page__col">
+          <div class="editor-page__grid">
             <button
                 v-for="[id, t] in unitTypes"
                 :key="id"
-                :class="['btn', { 'btn--active': unitId === id }]"
+                :class="['editor-page__button', { 'editor-page__button--active': unitId === id }]"
                 @click="() => { unitId = id }">
               {{ t.name }}
             </button>
           </div>
-          <label class="editor__field">
+          <label class="editor-page__field">
             Направление
-            <select v-model.number="dirIndex">
+            <select class="editor-page__input" v-model.number="dirIndex">
               <option v-for="d in DIRS" :key="d.i" :value="d.i">{{ d.label }}</option>
             </select>
           </label>
         </div>
 
-        <small v-else class="editor__note">Кликните по объекту, юниту или клетке местности (либо ПКМ в любом режиме).</small>
+        <small v-else class="editor-page__note">Кликните по объекту, юниту или клетке местности (либо ПКМ в любом режиме).</small>
 
-        <div class="editor__col">
+        <div class="editor-page__col">
           <b>Начальные ресурсы</b>
-          <div v-for="g in GROUPS" :key="g.id" class="editor__res">
+          <div v-for="g in GROUPS" :key="g.id" class="editor-page__res">
             <div :style="{ color: g.color }">Нация {{ g.id }}</div>
-            <div class="editor__grid">
-              <label v-for="(label, key) in RESOURCE_NAMES" :key="key" class="editor__field">
+            <div class="editor-page__grid">
+              <label v-for="(label, key) in RESOURCE_NAMES" :key="key" class="editor-page__field">
                 {{ label }}
-                <input v-model.number="resources[g.id][key]" type="number" min="0" max="9999">
+                <input class="editor-page__input" v-model.number="resources[g.id][key]" type="number" min="0" max="9999">
               </label>
             </div>
           </div>
@@ -458,7 +458,7 @@ const goHome = () => router.push({ name: ROUTES.INDEX })
 <style scoped lang="scss">
 @use '@/assets/styles/mixins' as *;
 
-.editor {
+.editor-page {
   position: fixed;
   inset: 0;
   display: flex;
@@ -475,8 +475,10 @@ const goHome = () => router.push({ name: ROUTES.INDEX })
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
 
-    h2 { margin: 0; }
+  &__title {
+    margin: 0;
   }
 
   &__saved {
@@ -562,20 +564,20 @@ const goHome = () => router.push({ name: ROUTES.INDEX })
     flex-direction: column;
     gap: 3px;
     font-size: 12px;
+  }
 
-    input, select {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 5px 7px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: $button-radius;
-      background: $panel-background;
-      color: $panel-text-color;
-    }
+  &__input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 7px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: $button-radius;
+    background: $panel-background;
+    color: $panel-text-color;
   }
 }
 
-.btn {
+.editor-page__button {
   padding: 6px 10px;
   border: 1px solid transparent;
   border-radius: $button-radius;

@@ -1,5 +1,3 @@
-// Общая логика для действий со зданием
-
 import { MAP, OBJECT_TYPES } from './config'
 import { isAreaFree, isInsideMap, overlaps, staticFootprint } from './spatial'
 import type { CollisionWorld, Footprint } from './spatial'
@@ -20,7 +18,6 @@ export const getBuildingType = (id: string): BuildingType | null => {
   return 'size' in type ? type : null
 }
 
-// Проверяем все клетки под площадью: даже узкая полоса воды у края не останется незамеченной
 export const getBuildingError = (world: CollisionWorld, area: Footprint): string => {
   if (!isInsideMap(area)) {
     return 'За пределами карты'
@@ -28,7 +25,6 @@ export const getBuildingError = (world: CollisionWorld, area: Footprint): string
   if (hasSolidTerrainUnder(world.terrainMap, area)) {
     return 'Неподходящая местность'
   }
-  // Мост проходим для юнитов, но его место нельзя занять постройкой
   const onBridge = world.objects.some((object) =>
     OBJECT_TYPES[object.type]?.passable && overlaps(area, staticFootprint(object)))
   if (onBridge || !isAreaFree(world, area)) {
@@ -37,7 +33,6 @@ export const getBuildingError = (world: CollisionWorld, area: Footprint): string
   return ''
 }
 
-// Курсор задаёт верхнюю левую клетку; в мире хранится центр основания
 export const getBuildingPlacement = (
   world: CollisionWorld, typeId: string, point: Point,
 ): BuildingPlacement | null => {

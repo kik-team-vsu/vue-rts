@@ -1,12 +1,8 @@
-// Основные функции для поддержки местности и карты клеток
-
 import { MAP, OBJECT_TYPES } from './config'
 import { staticFootprint } from './spatial'
 import type { Footprint } from './spatial'
 import type { StaticObject, TerrainType, TerrainZone } from './types'
 
-// Местность - карта клеток N × N (по умолчанию 60 × 60). Зоны сценария задаются
-// прямоугольниками из клеток, карта собирается один раз при загрузке сценария
 
 export const DEFAULT_TERRAIN_COLS = MAP.width / MAP.cell
 export const DEFAULT_TERRAIN_ROWS = MAP.height / MAP.cell
@@ -21,23 +17,19 @@ export const CELL_MOUNTAIN = 5
 const isWaterCell = (cell: number): boolean => cell >= CELL_LAKE && cell <= CELL_RIVER_V
 const isSolidCell = (cell: number): boolean => cell === CELL_MOUNTAIN || isWaterCell(cell)
 
-// класс местности клетки: река и озеро - вода, песок - суша, горы - горы
 const terrainClassOfCell = (cell: number): TerrainType =>
     cell === CELL_MOUNTAIN ? 'mountain' : isWaterCell(cell) ? 'water' : 'land'
 
-// Карта местности сценария: не меняется в пределах партии
 export interface TerrainMap {
-  cols: number // количество секций по ширине (N)
-  rows: number // количество секций по высоте (N)
-  width: number // ширина карты в мировых пикселях (cols * MAP.cell)
-  height: number // высота карты в мировых пикселях (rows * MAP.cell)
-  cells: Uint8Array // cols × rows, код клетки
-  hasSolid: boolean // есть ли вода или горы: без них проверки местности можно пропускать
-  key: string // подпись содержимого для кэша навигационной сетки
+  cols: number
+  rows: number
+  width: number
+  height: number
+  cells: Uint8Array
+  hasSolid: boolean
+  key: string
 }
 
-// Прямоугольники мостов (passable-объектов): их настил делает воду проходимой для сухопутных юнитов.
-// Кэш по массиву объектов: он заменяется целиком при загрузке сценария и удалении объекта
 const bridgeCache = new WeakMap<readonly StaticObject[], Footprint[]>()
 export const bridgesOf = (objects: readonly StaticObject[]): Footprint[] => {
   let bridges = bridgeCache.get(objects)
@@ -48,13 +40,11 @@ export const bridgesOf = (objects: readonly StaticObject[]): Footprint[] => {
   return bridges
 }
 
-// Точка на настиле моста
 const isOnBridgeXY = (x: number, y: number, bridges: readonly Footprint[]): boolean =>
     bridges.some((area) =>
         Math.abs(x - area.position.x) <= area.halfWidth &&
         Math.abs(y - area.position.y) <= area.halfHeight)
 
-// Закрасить прямоугольник зоны, обрезанный по карте
 const paintZone = (cells: Uint8Array, cols: number, rows: number, zone: TerrainZone, code: number) => {
   const minCol = Math.max(0, zone.col)
   const maxCol = Math.min(cols - 1, zone.col + zone.cols - 1)
@@ -111,21 +101,16 @@ export const buildTerrainMap = (
   }
 }
 
-// Чистая суша: карта сценариев без зон и значение по умолчанию
 export const EMPTY_TERRAIN: TerrainMap = buildTerrainMap([])
 
-// Прямоугольник одинаковых клеток: результат склейки карты для отрисовки
 export interface TerrainRect {
-  code: number // код клетки (CELL_*)
+  code: number
   col: number
   row: number
   cols: number
   rows: number
 }
 
-// Склейка карты в прямоугольники: сначала горизонтальные ряды одинаковых клеток,
-// затем соседние ряды того же кода и ширины. Прямоугольники суши тоже попадают
-// в результат - отрисовка пропускает их сама
 export const terrainRects = (map: TerrainMap): TerrainRect[] => {
   const finished: TerrainRect[] = []
   const open = new Map<string, TerrainRect>()
@@ -161,7 +146,6 @@ export const terrainRects = (map: TerrainMap): TerrainRect[] => {
   return finished
 }
 
-// Клетка под точкой; за пределами карты - суша
 const terrainCellAt = (map: TerrainMap, x: number, y: number): number => {
   const col = Math.floor((x + map.width / 2) / MAP.cell)
   const row = Math.floor((y + map.height / 2) / MAP.cell)
@@ -189,7 +173,6 @@ export const hasSolidTerrainUnder = (map: TerrainMap | undefined, area: Footprin
   return false
 }
 
-// Насколько углы проверки основания сдвинуты внутрь, чтобы касание края не считалось выходом
 const TERRAIN_INSET = 4
 
 export const isFootprintTerrainPassable = (

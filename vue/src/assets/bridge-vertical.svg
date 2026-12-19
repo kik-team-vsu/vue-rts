@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="350" viewBox="0 0 100 350">
-  <!-- настил моста через реку, текущую по x: доски лежат поперёк прохода (вдоль оси x) -->
-  <!-- опорные брёвна и тени стыков -->
   <rect width="100" height="350" fill="#7c4a1e"/>
-  <!-- доски настила -->
   <g>
     <rect x="8" y="2" width="84" height="21" fill="#a16207"/>
     <rect x="8" y="27" width="84" height="21" fill="#92400e"/>
@@ -19,7 +16,6 @@
     <rect x="8" y="302" width="84" height="21" fill="#a16207"/>
     <rect x="8" y="327" width="84" height="21" fill="#92400e"/>
   </g>
-  <!-- перила вдоль краёв -->
   <rect x="0" width="8" height="350" fill="#78350f"/>
   <rect x="92" width="8" height="350" fill="#78350f"/>
 </svg>

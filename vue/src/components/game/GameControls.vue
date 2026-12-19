@@ -1,4 +1,3 @@
-<!-- Компонент для конроля прогресса игры (выграла ли какая-то групаа, игра на паузе или нет) -->
 <template>
   <div class="game-controls">
     <div v-if="!started" class="game-controls__banner game-controls__banner--menu">
@@ -49,9 +48,8 @@
     <template v-else>
       <div class="game-controls__bar">
         <span class="game-controls__mode">Режим: {{ modeLabel }}</span>
-        <!-- туман войны -->
         <select
-            class="game-controls__field"
+            class="game-controls__field game-controls__field--large"
             aria-label="Туман войны"
             :value="fogValue"
             @mousedown.stop
@@ -59,18 +57,18 @@
           <option v-for="nation in fogNations" :key="nation.id" :value="nation.id">Туман: {{ nation.name }}</option>
           <option value="off">Туман: выключен</option>
         </select>
-        <button v-if="!isGameOver" class="game-controls__button" :aria-expanded="panel === 'diplomacy'"
+        <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" :aria-expanded="panel === 'diplomacy'"
             @mousedown.prevent @click="togglePanel('diplomacy')">Дипломатия</button>
-        <button v-if="!isGameOver" class="game-controls__button" :aria-expanded="panel === 'stats'"
+        <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" :aria-expanded="panel === 'stats'"
             @mousedown.prevent @click="togglePanel('stats')">Статистика</button>
-        <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">
+        <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => toggleSaveMenu()">
           Сохранения
         </button>
-        <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => togglePause()">
+        <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => togglePause()">
           {{ paused ? 'Продолжить' : 'Пауза' }}
         </button>
-        <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Перезапуск</button>
-        <button class="game-controls__button" @mousedown.prevent @click="() => openMenu()">Меню</button>
+        <button class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => startScenario(scenarioId)">Перезапуск</button>
+        <button class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => openMenu()">Меню</button>
       </div>
 
       <div v-if="paused && !isGameOver" class="game-controls__banner">Пауза</div>
@@ -136,7 +134,6 @@ const isGameOver = computed<boolean>(() => store.getters['game/isGameOver'])
 const mode = computed<GameMode>(() => store.getters['game/getMode'])
 const modeInfo = computed(() => getModeInfo(mode.value))
 const goal = computed<EconomyGoal>(() => store.getters['game/getEconomyGoal'])
-// В экономике рядом с названием режима пишем цель
 const modeLabel = computed(() => mode.value === 'economy'
   ? `${modeInfo.value.name} (${RESOURCE_NAMES[goal.value.resource]} ${goal.value.amount})`
   : modeInfo.value.name)
@@ -147,7 +144,6 @@ const togglePause = () => {
   store.dispatch('game/togglePause')
 }
 
-// Туман войны
 const fogNations = computed<Nation[]>(() => store.getters['nations/getAll'])
 const fogValue = computed(() => store.getters['fog/isEnabled'] ? String(store.getters['fog/getViewer']) : 'off')
 const changeFog = (e: Event) => {
@@ -169,7 +165,6 @@ const changeResource = (e: Event) => {
   store.dispatch('game/setEconomyGoal', { resource, amount: goal.value.amount })
 }
 
-// Если число не подошло (0, пусто, слишком большое), в поле возвращаем старое значение
 const changeAmount = (e: Event) => {
   const input = e.target as HTMLInputElement
   store.dispatch('game/setEconomyGoal', { resource: goal.value.resource, amount: Number(input.value) })
@@ -224,17 +219,6 @@ onUnmounted(() => {
     pointer-events: auto;
   }
 
-  &__bar &__button,
-  &__bar &__field {
-    padding: 10px 15px;
-  }
-
-  &__bar &__button,
-  &__bar &__field,
-  &__bar &__mode {
-    font-size: 20px;
-  }
-
   &__button {
     padding: 6px 12px;
     border: 0;
@@ -268,6 +252,12 @@ onUnmounted(() => {
     color: $panel-text-color;
   }
 
+  &__button--large,
+  &__field--large {
+    padding: 10px 15px;
+    font-size: 20px;
+  }
+
   &__stats {
     margin: 16px 20px 0 auto;
     width: fit-content;
@@ -284,6 +274,7 @@ onUnmounted(() => {
 
   &__mode {
     align-self: center;
+    font-size: 20px;
     color: $panel-text-color;
   }
 

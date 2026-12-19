@@ -1,13 +1,12 @@
 import type { GameObject, ResourceType } from '@/game/types'
 
-// Режимы игры: по ним решаем, когда игра закончилась и кто победил
 export type GameMode = 'destroy' | 'demolish' | 'economy'
 
 export interface ModeInfo {
   id: GameMode
   name: string
-  hint: string // правило режима, показываем в меню
-  drawText: string // текст, если не осталось ни одной группы
+  hint: string
+  drawText: string
 }
 
 export const GAME_MODES: ModeInfo[] = [
@@ -33,7 +32,6 @@ export const GAME_MODES: ModeInfo[] = [
 
 export const DEFAULT_MODE: GameMode = 'destroy'
 
-// Цель режима экономики: какой ресурс и сколько единиц нужно набрать
 export interface EconomyGoal {
   resource: ResourceType
   amount: number
@@ -48,11 +46,8 @@ export const RESOURCE_NAMES: Record<ResourceType, string> = {
   gold: 'Золото',
 }
 
-// Запас ресурсов по номерам групп (стор world)
 type GroupResources = Record<number, Record<ResourceType, number>>
 
-// Победитель режима экономики: группа, у которой запас цели достиг нужного значения.
-// Если таких несколько, берём ту, у кого запас больше. Нет таких - null
 export const getEconomyWinner = (goal: EconomyGoal, resources: GroupResources): number | null => {
   let winner: number | null = null
   let best = goal.amount - 1
@@ -69,9 +64,6 @@ export const getEconomyWinner = (goal: EconomyGoal, resources: GroupResources): 
 export const getModeInfo = (mode: GameMode): ModeInfo =>
   GAME_MODES.find((m) => m.id === mode) ?? GAME_MODES[0]
 
-// Группы, которые ещё в игре (группа 0 - нейтральные, её не считаем).
-// destroy: группа жива, пока есть хотя бы один персонаж.
-// demolish и economy: группа жива, пока есть персонаж или здание.
 export const getAliveGroupsByMode = (mode: GameMode, units: GameObject[], objects: GameObject[]): number[] => {
   const items = mode === 'destroy' ? units : [...units, ...objects]
   return [...new Set(items.map((o) => o.group).filter((group) => group > 0))]

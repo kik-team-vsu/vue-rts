@@ -9,8 +9,6 @@ import {canAfford, mine, spend} from '@/game/mining'
 import {exchangeQuote, isMarket, isResourceType} from '@/game/market'
 import {findNearestFreePosition, isAreaFree, staticFootprint, unitFootprint} from '@/game/spatial'
 
-// Хранилище всех элементов карты: статичные объекты (здания, деревья), юниты и зоны местности.
-// Состояние модуля - это CollisionWorld
 
 const MUTATIONS = {
     LOAD: 'LOAD',
@@ -36,7 +34,6 @@ const MUTATIONS = {
     RESTORE: 'RESTORE',
 }
 
-// Новый юнит появляется на своей местности, в том числе на проходимом настиле моста
 const fitsTerrain = (state, kind, object, area) =>
     isFootprintTerrainPassable(area, state.terrainMap,
         kind === 'unit' ? UNIT_TYPES[object.type].terrain : 'land', bridgesOf(state.objects))
@@ -46,7 +43,6 @@ const nextId = (objects, units) => Math.max(0, ...objects.map((object) => object
 const canAddObject = (state, {kind, object}) => {
     if (!object || !Number.isSafeInteger(object.id) || object.id <= 0 ||
         !Number.isInteger(object.group) || object.group < 0) return false
-    // ID общий для юнитов и статичных объектов
     if ([...state.objects, ...state.units].some((item) => item.id === object.id)) {
       return false
     }
@@ -65,11 +61,8 @@ const canAddObject = (state, {kind, object}) => {
     return false
 }
 
-// Можно ли сейчас менять мир: сценарий идёт и не на паузе
 const isActive = (rootState, rootGetters) => rootGetters['game/isRunning'] && !rootState.game.paused
 
-// Юнит, готовый появиться из здания: объект юнита и ближайшая свободная позиция рядом.
-// null - если свободного места нет, спавн повторится в следующем кадре
 const makeSpawnedUnit = (state, building, unitType) => {
     const unitStats = UNIT_TYPES[unitType]
     const unit = {
@@ -81,7 +74,6 @@ const makeSpawnedUnit = (state, building, unitType) => {
         target: null,
         facing: Math.PI / 4,
     }
-    // Ищем от центра здания: первое свободное место окажется вплотную к нему
     const position = findNearestFreePosition(state, unitFootprint(unit), {
         accept: (point) => fitsTerrain(state, 'unit', unit, unitFootprint({...unit, position: point})),
     })
@@ -92,16 +84,12 @@ export default {
     namespaced: true,
     state() {
         return {
-            // До старта в меню видна только карта первого сценария - базового, без объектов и юнитов
             objects: [],
             units: [],
             nextObjectId: 1,
             terrainMap: buildTerrainMap(SCENARIOS[0].terrain),
-            // Задания производства юнитов в зданиях (ProductionJob): у здания не бывает двух сразу
             production: [],
-            // Задания строительства зданий (ConstructionJob): время идёт, готовое здание считается построенным
             constructions: [],
-            // Запас ресурсов по номерам групп: добытое рабочими, сданное на склад (ResourceStock в game/mining.ts)
             resources: {},
         }
     },
@@ -110,29 +98,19 @@ export default {
         getUnits: (state) => state.units,
         getTerrainMap: (state) => state.terrainMap,
         getAll: (state) => [...state.objects, ...state.units],
-        // Объект или юнит по id, null если такого нет
         getById: (state) => (id) => state.objects.find((o) => o.id === id) ?? state.units.find((u) => u.id === id) ?? null,
-        // Запас ресурсов группы по типам ресурса: сколько сдано на склад
         getResources: (state) => (group) => state.resources[group],
-        // Группы, у которых остались юниты или здания; группа 0 не считается
         getAliveGroups: (state, getters) => [...new Set(getters.getAll.map((o) => o.group).filter((group) => group > 0))],
-        // Задание производства здания по его id, null - здание ничего не создаёт
         getProductionByBuilding: (state) => (buildingId) =>
             state.production.find((job) => job.buildingId === buildingId) ?? null,
-        // Задание строительства по id объекта, null - объект построен (или не здание)
         getConstructionByObject: (state) => (objectId) =>
             state.constructions.find((job) => job.objectId === objectId) ?? null,
-        // Сколько живых юнитов типа unitType сейчас у группы (мёртвых в сторе не бывает - removeDead убирает каждый кадр);
-        // Для лимита создания: UNIT_TYPES[unitType].maxPerGroup
         countUnitsOfType: (state) => (group, unitType) =>
             state.units.filter((u) => u.group === group && u.type === unitType).length,
-        // Сколько живых зданий типа objectType сейчас у группы (разрушенные покидают стор в removeDead);
-        // Для лимита строительства: OBJECT_TYPES[objectType].maxPerGroup
         countObjectsOfType: (state) => (group, objectType) =>
             state.objects.filter((o) => o.group === group && o.type === objectType).length,
     },
     mutations: {
-        // Расстановка и местность сценария
         [MUTATIONS.LOAD]: (state, scenario) => {
             const cols = scenario.size ?? (MAP.width / MAP.cell)
             state.objects = structuredClone(scenario.objects).map((object) => {
@@ -151,12 +129,10 @@ export default {
                 state.resources[nation.id] = {...START_RESOURCES, ...scenario.resources?.[nation.id]}
             }
         },
-        // Повторная проверка при добавлении: после превью место мог занять юнит
         [MUTATIONS.ADD_OBJECT]: (state, payload) => {
             if (!canAddObject(state, payload)) {
               return
             }
-            // Отделяем позицию от запроса, в том числе реактивного объекта Vue
             const object = {...payload.object, position: {...payload.object.position}}
             if (payload.kind === 'unit') {
                 object.target = null
@@ -172,9 +148,6 @@ export default {
             state.units = state.units.filter((u) => u.id !== id)
             state.objects = state.objects.filter((o) => o.id !== id)
         },
-        // Проложить юниту маршрут к точке (вызывает стор событий при старте события move, attack или mining);
-        // Атака передаёт targetId и isAttacking, обычное движение их сбрасывает.
-        // С маршрутом юнит идёт, а не добывает: добычу сбрасывает любой маршрут
         [MUTATIONS.SET_UNIT_TARGET]: (state, {id, target, targetId, isAttacking, reserved = []}) => {
             const unit = state.units.find((u) => u.id === id)
             if (unit) {
@@ -188,14 +161,12 @@ export default {
         [MUTATIONS.MOVE_UNITS]: (state, secondsPassed) => {
             advanceUnits(state, secondsPassed)
         },
-        // Наносим урон цели - юниту или зданию; мёртвых убирает removeDead
         [MUTATIONS.APPLY_DAMAGE]: (state, {targetId, damage}) => {
             const target = state.units.find((u) => u.id === targetId) ?? state.objects.find((o) => o.id === targetId)
             if (target) {
                 target.hp -= damage
             }
         },
-        // Снимаем приказ движения, режим атаки сохраняем (юнит в радиусе атаки)
         [MUTATIONS.STOP_UNIT]: (state, id) => {
             const unit = state.units.find((u) => u.id === id)
             if (unit) {
@@ -211,7 +182,6 @@ export default {
                 }
             }
         },
-        // Выходим из режима атаки: цель умерла или отменена другим приказом
         [MUTATIONS.STOP_ATTACK]: (state, id) => {
             const unit = state.units.find((u) => u.id === id)
             if (unit) {
@@ -219,7 +189,6 @@ export default {
                 unit.targetId = null
             }
         },
-        // Выходим из добычи: месторождение исчерпано или склад не готов - рабочий больше не машет молотком
         [MUTATIONS.STOP_MINING]: (state, id) => {
             const unit = state.units.find((u) => u.id === id)
             if (unit) {
@@ -227,15 +196,12 @@ export default {
                 unit.miningProgress = 0
             }
         },
-        // Юнит ждёт, пока освободится место у цели: копим время до повторного поиска пути, как при блокировке
         [MUTATIONS.WAIT_UNIT]: (state, {id, secondsPassed}) => {
             const unit = state.units.find((u) => u.id === id)
             if (unit) {
                 unit.blockedFor = (unit.blockedFor ?? 0) + secondsPassed
             }
         },
-        // Рабочий добывает из месторождения: за MINING_SECONDS_PER_UNIT одна единица ресурса переходит в груз.
-        // Исчерпанное месторождение (amount 0) в тот же кадр убирает removeDead
         [MUTATIONS.MINE_RESOURCE]: (state, {unitId, depositId, secondsPassed}) => {
             const unit = state.units.find((u) => u.id === unitId)
             const deposit = state.objects.find((o) => o.id === depositId)
@@ -245,7 +211,6 @@ export default {
             mine(unit, deposit, secondsPassed)
             unit.isMining = deposit.amount > 0
         },
-        // Рабочий сдаёт груз на склад: ресурс уходит в запас его группы
         [MUTATIONS.STORE_CARGO]: (state, id) => {
             const unit = state.units.find((u) => u.id === id)
             const stock = unit && state.resources[unit.group]
@@ -256,14 +221,12 @@ export default {
             unit.cargo = 0
             unit.cargoType = null
         },
-        // Группа платит за создание юнита или постройку здания
         [MUTATIONS.SPEND_RESOURCES]: (state, {group, cost}) => {
             const stock = state.resources[group]
             if (stock && canAfford(stock, cost)) {
                 spend(stock, cost)
             }
         },
-        // Обмен ресурсов на рынке
         [MUTATIONS.EXCHANGE_RESOURCES]: (state, {group, from, to, give, receive}) => {
             const stock = state.resources[group]
             if (!stock || stock[from] < give) {
@@ -272,31 +235,26 @@ export default {
             stock[from] -= give
             stock[to] += receive
         },
-        // Здание начинает создавать юнита; одно задание на здание
         [MUTATIONS.START_PRODUCTION]: (state, job) => {
             if (state.production.some((item) => item.buildingId === job.buildingId)) {
               return
             }
             state.production.push({...job})
         },
-        // Время производства идёт вперёд (вызывается только когда мир активен)
         [MUTATIONS.TICK_PRODUCTION]: (state, secondsPassed) => {
             state.production.forEach((job) => {
                 job.elapsed += secondsPassed
             })
         },
-        // Задание снято: юнит создан или здание исчезло
         [MUTATIONS.REMOVE_PRODUCTION]: (state, buildingId) => {
             state.production = state.production.filter((job) => job.buildingId !== buildingId)
         },
-        // Здание начало строиться; одно задание на здание
         [MUTATIONS.START_CONSTRUCTION]: (state, job) => {
             if (state.constructions.some((item) => item.objectId === job.objectId)) {
               return
             }
             state.constructions.push({...job})
         },
-        // Время строительства идёт вперёд (вызывается только когда мир активен)
         [MUTATIONS.TICK_CONSTRUCTION]: (state, secondsPassed) => {
             state.constructions.forEach((job) => {
                 job.elapsed += secondsPassed
@@ -357,7 +315,6 @@ export default {
             commit(MUTATIONS.SPEND_RESOURCES, {group: building.group, cost})
             return true
         },
-        // Обмен ресурсов на рынке
         exchangeResources: ({state, commit, getters, rootState, rootGetters}, {marketId, from, to, amount} = {}) => {
             if (!isActive(rootState, rootGetters) || !isResourceType(from) || !isResourceType(to)) {
                 return false
@@ -374,10 +331,6 @@ export default {
             commit(MUTATIONS.EXCHANGE_RESOURCES, {group: market.group, from, to, give: quote.give, receive: quote.receive})
             return true
         },
-        // Производство (каждый кадр из engine/tick): время заданий идёт вперёд,
-        // Готовые создают юнита на ближайшем свободном месте у здания.
-        // Здание погибло - задание пропадает; место занято или лимит группы достигнут -
-        // Ждём и пробуем в следующем кадре
         updateProduction: ({state, commit, dispatch, getters, rootState, rootGetters}, secondsPassed) => {
             if (!isActive(rootState, rootGetters)) {
                 return
@@ -391,7 +344,6 @@ export default {
                         commit(MUTATIONS.REMOVE_PRODUCTION, job.buildingId)
                         return
                     }
-                    // Лимит могли занять, пока шло производство (другое здание той же группы)
                     if (getters.countUnitsOfType(building.group, job.unitType) >= UNIT_TYPES[job.unitType].maxPerGroup) {
                         return
                     }
@@ -401,7 +353,6 @@ export default {
                     }
                 })
         },
-        // Уничтожить объект по id: он пропадает с карты, из выбора, вместе со своими событиями, производством и стройкой
         destroyObject: ({commit, dispatch, rootGetters}, id) => {
             commit(MUTATIONS.REMOVE_OBJECT, id)
             commit(MUTATIONS.REMOVE_PRODUCTION, id)
@@ -412,8 +363,6 @@ export default {
               dispatch('construction/cancel', null, {root: true})
             }
         },
-        // Строительство: здание появляется на карте сразу и строится buildSeconds секунд.
-        // Задание запускает construction/place после установки здания
         startConstruction: ({state, commit}, objectId) => {
             const object = state.objects.find((o) => o.id === objectId)
             const type = object ? getBuildingType(object.type) : null
@@ -425,9 +374,6 @@ export default {
                 })
             }
         },
-        // Строительство (каждый кадр из engine/tick): время заданий идёт вперёд,
-        // Вышло время - задание снимается, здание построено.
-        // Здание погибло - задание уже снято в destroyObject, но подстрахуемся
         updateConstruction: ({state, commit, rootState, rootGetters}, secondsPassed) => {
             if (!isActive(rootState, rootGetters)) {
                 return
@@ -440,21 +386,18 @@ export default {
                 })
                 .forEach((job) => commit(MUTATIONS.REMOVE_CONSTRUCTION, job.objectId))
         },
-        // Самоуничтожение выбранных юнитов
         destroySelectedUnits: ({dispatch, rootGetters}) => {
             if (!rootGetters['game/isRunning']) {
                 return
             }
             rootGetters['selection/getSelectedUnits'].forEach((unit) => dispatch('destroyObject', unit.id))
         },
-        // Удаляем объекты у которых hp <= 0, и месторождения, у которых закончился ресурс (amount <= 0)
         removeDead: ({state, dispatch, rootState, rootGetters}) => {
             if (!isActive(rootState, rootGetters)) {
                 return
             }
             const dead = [...state.units, ...state.objects].filter((o) =>
                 (o.hp !== undefined && o.hp <= 0) || (o.amount !== undefined && o.amount <= 0))
-            // Погибших от ударов засчитываем в статистику; самоуничтожение и пустые месторождения не считаем
             dead.filter((o) => o.hp !== undefined && o.hp <= 0).forEach((o) => dispatch('stats/recordKill', o, {root: true}))
             dead.forEach((o) => dispatch('destroyObject', o.id))
         },

@@ -1,8 +1,6 @@
-// Геометрия судов (лодка, корабль)
 import { worldToScreen } from './coords'
 import type { Point } from './types'
 
-// Корпус в плане: длина от кормы до носа и ширина в борт, в мировых пикселях
 export interface VesselDims {
   length: number
   beam: number
@@ -11,14 +9,11 @@ export interface VesselDims {
 export const BOAT_DIMS: VesselDims = { length: 84, beam: 34 }
 export const WARSHIP_DIMS: VesselDims = { length: 150, beam: 46 }
 
-// Доли корпуса: 0.5 по длине - нос, 0.5 по полуширине - борт
 const HULL: [number, number][] = [[0.5, 0], [0.44, -0.42], [0, -0.5], [-0.44, -0.42], [-0.5, 0], [-0.44, 0.42], [0, 0.5], [0.44, 0.42]]
 const DECK: [number, number][] = [[0.44, 0], [0.38, -0.34], [0, -0.4], [-0.38, -0.34], [-0.42, 0], [-0.38, 0.34], [0, 0.4], [0.38, 0.34]]
 
-// мостик корабля: прямоугольник поперёк палубы ближе к носу
 const BRIDGE: [number, number][] = [[0.08, -0.22], [0.2, -0.22], [0.2, 0.22], [0.08, 0.22]]
 
-// Отрезок между двумя точками корпуса в координатах svg
 export interface Segment {
   x1: number
   y1: number
@@ -27,16 +22,15 @@ export interface Segment {
 }
 
 export interface VesselGeometry {
-  size: number // сторона svg с запасом под поворот корпуса
+  size: number
   hullPoints: (part: 'hull' | 'keel' | 'deck' | 'bridge') => string
-  benches: Segment[] // банки гребцов лодки
-  tiller: Segment // румпель лодки
-  turrets: { x: number, y: number, r: number }[] // башни корабля
-  barrels: Segment[] // стволы корабля в нос
-  funnelAnchor: Point // основание трубы: здесь ставится вертикальная часть
+  benches: Segment[]
+  tiller: Segment
+  turrets: { x: number, y: number, r: number }[]
+  barrels: Segment[]
+  funnelAnchor: Point
 }
 
-// Геометрия судна
 export const vesselGeometry = (position: Point, facing: number, dims: VesselDims): VesselGeometry => {
   const cos = Math.cos(facing)
   const sin = Math.sin(facing)
@@ -51,7 +45,6 @@ export const vesselGeometry = (position: Point, facing: number, dims: VesselDims
     return { x: point.x - center.x, y: point.y - center.y }
   }
 
-  // Экранные точки контура: набор пар долей корпуса -> строка точек svg
   const outline = (points: [number, number][], shiftY = 0) =>
     points.map(([x, y]) => {
       const p = project({ x, y })
@@ -65,14 +58,12 @@ export const vesselGeometry = (position: Point, facing: number, dims: VesselDims
   }
 
   return {
-    // Размер svg с запасом: корпус поворачивается вокруг центра, след уходит назад
     size: Math.round(dims.length * 2.2 + dims.beam),
     hullPoints: (part) => {
       switch (part) {
         case 'hull':
           return outline(HULL)
         case 'keel':
-          // тот же силуэт ниже по экрану: между палубой и водой виден борт
           return outline(HULL, 7)
         case 'deck':
           return outline(DECK)

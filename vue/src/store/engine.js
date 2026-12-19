@@ -1,7 +1,3 @@
-// Игровой цикл: раз в кадр (requestAnimationFrame) считаем следующий кадр.
-// Компонент игры только запускает (engine/start) и останавливает (engine/stop) цикл.
-// Пауза хранится в сторе game (game/togglePause): на паузе кадр мира не считается, камера работает.
-
 const MUTATIONS = {
   SET_RUNNING: 'SET_RUNNING',
 }

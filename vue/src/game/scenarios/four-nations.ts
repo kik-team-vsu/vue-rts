@@ -1,7 +1,6 @@
 import { makeBuilding, makeUnit } from './helpers'
 import type { Scenario } from '@/game/types'
 
-// Номера наций не зависят от места в списке или количества цветов палитры
 export const FOUR_NATIONS: Scenario = {
   id: 'four-nations',
   name: 'Четыре нации',
@@ -12,10 +11,10 @@ export const FOUR_NATIONS: Scenario = {
     { id: 10, name: 'Островитяне', color: '#9333ea' },
   ],
   objects: [
-    makeBuilding(1, 'house', 1, -600, -600),
-    makeBuilding(2, 'house', 4, 600, -600),
-    makeBuilding(3, 'house', 7, -600, 600),
-    makeBuilding(4, 'house', 10, 600, 600),
+    makeBuilding(1, 'castle', 1, -600, -600),
+    makeBuilding(2, 'castle', 4, 600, -600),
+    makeBuilding(3, 'castle', 7, -600, 600),
+    makeBuilding(4, 'castle', 10, 600, 600),
     makeBuilding(5, 'warehouse', 1, -600, -400),
     makeBuilding(6, 'warehouse', 4, 600, -400),
     makeBuilding(7, 'warehouse', 7, -600, 400),

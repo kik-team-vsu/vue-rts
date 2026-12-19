@@ -1,35 +1,27 @@
-<!-- Компонент для отрисовки юнитов -->
 <template>
   <div
       class="game-unit"
       :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining, 'game-unit--ranged': isRanged, 'game-unit--hidden': hidden }]"
       :style="style"
       @mousedown.left.stop="(event) => pushEmit(event)">
-    <!-- плавающие суда стоят прямо в воде: у них нет тени на воде -->
     <div v-if="shape === 'human'" class="game-unit__shadow" />
 
-    <!-- пеший юнит: объёмная модель из изометрических кубов (тело + голова) с 4 гранями -->
     <template v-if="shape === 'human'">
       <div class="game-unit__cube-anchor">
-        <!-- туловище: куб с 4 гранями (перед, левый/правый бок, спина) и верхом -->
         <div
             v-for="face in bodyCube.walls"
             :key="'body-' + face.side"
             class="game-unit__cube-face"
             :class="[`game-unit__cube-face--${face.side}`, `game-unit__cube-face--${unit.type}`]"
             :style="face.style">
-          <!-- перед туловища: пояс с пряжкой -->
           <div v-if="face.side === 'front'" class="game-unit__belt">
             <div class="game-unit__buckle" />
           </div>
-          <!-- спина туловища: рюкзак / щит / колчан -->
           <div v-else-if="face.side === 'back'" class="game-unit__back-gear" />
-          <!-- левый бок: левая рука и груз рабочего -->
           <template v-else-if="face.side === 'left'">
             <div class="game-unit__limb game-unit__limb--left" />
             <div v-if="cargoColor" class="game-unit__cargo" :style="{ backgroundColor: cargoColor }" />
           </template>
-          <!-- правый бок: правая рука с оружием (молоток, топор или лук) -->
           <div v-else-if="face.side === 'right'" class="game-unit__limb game-unit__limb--right">
             <div v-if="weapon === 'hammer'" class="game-unit__hammer">
               <div class="game-unit__hammer-head" />
@@ -46,21 +38,17 @@
             class="game-unit__cube-top"
             :style="bodyCube.topStyle" />
 
-        <!-- голова: куб с 4 гранями (лицо с глазами, виски, затылок) и макушкой -->
         <div
             v-for="face in headCube.walls"
             :key="'head-' + face.side"
             class="game-unit__cube-face game-unit__cube-face--head"
             :class="`game-unit__cube-face--${face.side}`"
             :style="face.style">
-          <!-- перед головы: глаза -->
           <div v-if="face.side === 'front'" class="game-unit__eyes">
             <span class="game-unit__eye" />
             <span class="game-unit__eye" />
           </div>
-          <!-- бока головы: висок / край повязки -->
           <div v-else-if="face.side === 'left' || face.side === 'right'" class="game-unit__side-hair" />
-          <!-- спина головы: волосы / затылок -->
           <div v-else-if="face.side === 'back'" class="game-unit__back-hair" />
         </div>
         <div
@@ -69,22 +57,13 @@
       </div>
     </template>
 
-    <!--
-      лодка и корабль: корпус нарисован сверху (нос вдоль локальной оси x)
-      и спроецирован в изометрию той же worldToScreen, что и земля.
-      Курс хранится в мировых радианах (unit.facing), поэтому кадров на 4 стороны нет:
-      корпус плавно поворачивается по направлению движения
-    -->
     <div v-else class="game-unit__vessel" :style="anchorStyle">
       <svg class="game-unit__deck" :viewBox="viewBox" :width="vesselSize" :height="vesselSize" :style="deckStyle">
-        <!-- борт под палубой: тот же силуэт, сдвинутый вниз по экрану -->
         <polygon :points="geometry.hullPoints('keel')" :fill="keelColor" />
 
-        <!-- корпус и палуба -->
         <polygon :points="geometry.hullPoints('hull')" :fill="type.color" />
         <polygon :points="geometry.hullPoints('deck')" :fill="deckColor" />
 
-        <!-- лодка: планшири носа и кормы, банки гребцов и румпель -->
         <g v-if="shape === 'boat'">
           <line
               v-for="(bench, index) in geometry.benches"
@@ -96,7 +75,6 @@
               stroke="#5b3614" stroke-width="3" stroke-linecap="round" />
         </g>
 
-        <!-- корабль: стволы, две башни главного калибра, мостик и основание трубы -->
         <g v-else>
           <line
               v-for="(barrel, index) in geometry.barrels"
@@ -112,13 +90,11 @@
           <ellipse :cx="geometry.funnelAnchor.x" :cy="geometry.funnelAnchor.y" rx="8" ry="5.5" fill="#374151" stroke="#1f2937" stroke-width="2" />
         </g>
 
-        <!-- контур корпуса: у выбранного судна белый -->
         <polygon :points="geometry.hullPoints('hull')" fill="none"
                  :stroke="selected ? '#fff' : 'rgba(0, 0, 0, 0.55)'"
                  :stroke-width="selected ? 2 : 1.5" />
       </svg>
 
-      <!-- вертикальные части стоят в проекции своей точки палубы, но не наклоняются -->
       <div class="game-unit__upright" :style="uprightStyle">
         <template v-if="shape === 'warship'">
           <div class="game-unit__smoke" :class="{ 'game-unit__smoke--moving': walking }" />
@@ -195,24 +171,19 @@ const headCube = computed(() => {
   return buildIsoCube(size, height, 4 + bodyHeight, facing.value, props.type.color)
 })
 
-// Корпус в плане: длина от кормы до носа и ширина в борт, в мировых пикселях
 const dims = computed(() => (shape.value === 'warship' ? WARSHIP_DIMS : BOAT_DIMS))
 
-// Вся геометрия судна (контуры, банки, башни) - чистая функция из vessel.ts
 const geometry = computed(() => vesselGeometry(props.unit.position, facing.value, dims.value))
 
 const vesselSize = computed(() => geometry.value.size)
 const viewBox = computed(() => `${-vesselSize.value / 2} ${-vesselSize.value / 2} ${vesselSize.value} ${vesselSize.value}`)
 
-// Якорь в центре рамки юнита: корпус нарисован вокруг точки position
-// и остаётся внутри кликабельной рамки (иначе svg уходил ниже и ловил клики соседей)
 const anchorStyle = {
   position: 'absolute' as const,
   left: '50%',
   top: '50%',
 }
 
-// svg центрируется на якоре: его центр - точка на воде
 const deckStyle = computed(() => ({
   position: 'absolute' as const,
   left: '0',
@@ -220,7 +191,6 @@ const deckStyle = computed(() => ({
   transform: 'translate(-50%, -50%)',
 }))
 
-// Вертикальная часть встаёт в точку палубы (координаты от якоря, ось y вверх отрицательная)
 const uprightStyle = computed(() => ({
   position: 'absolute' as const,
   left: geometry.value.funnelAnchor.x + 'px',
@@ -232,8 +202,6 @@ const keelColor = 'rgba(20, 20, 20, 0.6)'
 
 const style = computed(() => {
   const point = worldToScreen(props.unit.position)
-  // пеший стоит ногами в точке position, поэтому рамка поднята на всю высоту;
-  // у судна position - центр корпуса на воде, рамка центрируется на нём
   const top = shape.value === 'human' ? point.y - props.type.height : point.y - props.type.height / 2
   return {
     left: point.x - props.type.width / 2 + 'px',
@@ -248,8 +216,6 @@ const style = computed(() => {
 
 <style scoped lang="scss">
 @use '@/assets/styles/mixins' as *;
-
-$leg-step: 25deg;
 
 .game-unit {
   position: absolute;
@@ -271,7 +237,6 @@ $leg-step: 25deg;
     transform: translateY(50%);
   }
 
-  // Якорь в центре стоп юнита (точка position на земле)
   &__cube-anchor {
     position: absolute;
     left: 50%;
@@ -280,7 +245,6 @@ $leg-step: 25deg;
     height: 0;
   }
 
-  // Вертикальная грань куба (перед, левый/правый бок, спина)
   &__cube-face {
     position: absolute;
     transform-origin: 0 0;
@@ -288,7 +252,6 @@ $leg-step: 25deg;
     box-sizing: border-box;
     overflow: visible;
 
-    // Боковые и задняя грани затемнены для читаемого объёма
     &--left {
       background-image: linear-gradient($wall-shade, $wall-shade);
     }
@@ -299,7 +262,6 @@ $leg-step: 25deg;
     }
   }
 
-  // Верхняя грань куба (крышка)
   &__cube-top {
     position: absolute;
     border: $outline-width solid $outline-color;
@@ -307,13 +269,11 @@ $leg-step: 25deg;
     background-image: linear-gradient(rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.18));
   }
 
-  // Белая обводка всех граней при выделении юнита
   &--selected &__cube-face,
   &--selected &__cube-top {
     border-color: $selected-color;
   }
 
-  // Глаза на передней грани головы
   &__eyes {
     position: absolute;
     left: 18%;
@@ -330,7 +290,6 @@ $leg-step: 25deg;
     box-shadow: 0 0 0 1px #f9fafb;
   }
 
-  // Боковая полоса волос/шлема на сторонах головы
   &__side-hair {
     position: absolute;
     left: 0;
@@ -340,14 +299,12 @@ $leg-step: 25deg;
     background: rgba(17, 24, 39, 0.45);
   }
 
-  // Затылок на задней грани головы
   &__back-hair {
     position: absolute;
     inset: 0;
     background: rgba(17, 24, 39, 0.4);
   }
 
-  // Пояс с пряжкой на передней грани туловища
   &__belt {
     position: absolute;
     left: 0;
@@ -367,7 +324,6 @@ $leg-step: 25deg;
     background: #facc15;
   }
 
-  // Снаряжение на спине (рюкзак рабочего / щит воина / колчан лучника)
   &__back-gear {
     position: absolute;
     left: 22%;
@@ -379,7 +335,6 @@ $leg-step: 25deg;
     background: #78350f;
   }
 
-  // Руки на левой и правой боковых гранях туловища
   &__limb {
     position: absolute;
     left: 42%;
@@ -402,7 +357,6 @@ $leg-step: 25deg;
     }
   }
 
-  // груз рабочего
   &__cargo {
     position: absolute;
     left: 3px;
@@ -413,46 +367,6 @@ $leg-step: 25deg;
     border-radius: 3px;
   }
 
-  &__leg {
-    bottom: 0;
-
-    @include limb('game-unit', 32%);
-
-    &--left {
-      left: 25%;
-      --step-a: #{$leg-step};
-      --step-b: #{-$leg-step};
-    }
-
-    &--right {
-      right: 25%;
-      --step-a: #{-$leg-step};
-      --step-b: #{$leg-step};
-    }
-  }
-
-  // Руки вращаются вокруг плеч
-  &__arm {
-    top: 34%;
-
-    @include limb('game-unit', 34%);
-
-    &--left {
-      left: 0;
-      transform: rotate(25deg);
-      --step-a: 5deg;
-      --step-b: 50deg;
-    }
-
-    &--right {
-      right: 0;
-      transform: rotate(-25deg);
-      --step-a: -50deg;
-      --step-b: -5deg;
-    }
-  }
-
-  // Инструмент в руке, общая часть: рукоять
   &__axe,
   &__hammer {
     position: absolute;
@@ -464,7 +378,6 @@ $leg-step: 25deg;
     background: #7c4a1e;
   }
 
-  // лезвие топора
   &__axe-blade {
     position: absolute;
     left: 2px;
@@ -475,7 +388,6 @@ $leg-step: 25deg;
     background: linear-gradient(to right, #e5e7eb, #9ca3af);
   }
 
-  // боёк молотка
   &__hammer-head {
     position: absolute;
     left: -4px;
@@ -486,7 +398,6 @@ $leg-step: 25deg;
     background: linear-gradient(to bottom, #e5e7eb, #9ca3af);
   }
 
-  // дуга лука
   &__bow {
     position: absolute;
     left: -2px;
@@ -498,7 +409,6 @@ $leg-step: 25deg;
     border-radius: 0 14px 14px 0;
   }
 
-  // тетива лука
   &__bow-string {
     position: absolute;
     left: 0;
@@ -508,36 +418,6 @@ $leg-step: 25deg;
     background: #f3f4f6;
   }
 
-  &__body,
-  &__head {
-    position: absolute;
-    background-image: radial-gradient(
-      circle at 35% 28%,
-      rgba($selected-color, 0.6) 0%,
-      rgba($selected-color, 0) 40%,
-      rgba($outline-color, 0.4) 100%
-    );
-
-    @include outlined('game-unit', 50%);
-  }
-
-  &__body {
-    left: 0;
-    top: 26%;
-    width: 100%;
-    height: 50%;
-  }
-
-  &__head {
-    left: 22%;
-    top: 0;
-    width: 56%;
-    aspect-ratio: 1;
-  }
-
-  // Судно: корпус лежит в плоскости воды.
-  // Рисунок прозрачен для мыши: клики ловит рамка юнита, иначе большой svg
-  // перехватывал бы нажатия у соседних юнитов
   &__vessel {
     pointer-events: none;
   }
@@ -546,7 +426,6 @@ $leg-step: 25deg;
     overflow: visible;
   }
 
-  // Мачта лодки: вертикальная стойка с флагом цвета группы
   &__mast {
     width: 2px;
     height: 34px;
@@ -564,7 +443,6 @@ $leg-step: 25deg;
     box-shadow: 0 0 0 1px rgba($outline-color, 0.5);
   }
 
-  // Труба корабля: вертикальный цилиндр и дым над ним
   &__stack {
     width: 12px;
     height: 30px;
@@ -585,38 +463,32 @@ $leg-step: 25deg;
     background: radial-gradient(closest-side, rgba(220, 220, 220, 0.75), rgba(220, 220, 220, 0));
     opacity: 0.45;
 
-    // дым идёт, пока корабль на ходу
     &--moving {
-      animation: drift 2.4s ease-out infinite;
+      animation: drift 2.4s ease-out infinite var(--play-state, running);
     }
   }
 
-  // Ходьба из двух кадров
   &--walking &__cube-anchor {
-    animation: cube-bob 0.35s ease-in-out infinite;
+    animation: cube-bob 0.35s ease-in-out infinite var(--play-state, running);
   }
 
   &--walking &__limb {
-    animation: walk 0.4s steps(1) infinite;
+    animation: walk 0.4s steps(1) infinite var(--play-state, running);
   }
 
-  // Удар пешего: замах правой рукой наружу и взмах поперёк тела,
-  // темп - период из attackSpeed юнита. Добыча - те же замахи молотком
   &--attacking &__limb--right,
   &--mining &__limb--right {
-    animation: strike var(--strike-period, 1s) ease-in-out infinite;
+    animation: strike var(--strike-period, 1s) ease-in-out infinite var(--play-state, running);
   }
 
-  // Стрелок при атаке поднимает лук и целится
   &--ranged.game-unit--attacking &__limb--right {
-    animation: shoot var(--strike-period, 1s) ease-in-out infinite;
+    animation: shoot var(--strike-period, 1s) ease-in-out infinite var(--play-state, running);
   }
 }
 
-// Качка судна на ходу: корпус плавно покачивается
 .game-unit--boat.game-unit--walking .game-unit__deck,
 .game-unit--warship.game-unit--walking .game-unit__deck {
-  animation: bob 2.2s ease-in-out infinite;
+  animation: bob 2.2s ease-in-out infinite var(--play-state, running);
 }
 
 @keyframes walk {
@@ -656,10 +528,9 @@ $leg-step: 25deg;
   }
 }
 
-// Выстрел судна: короткая отдача корпуса в такт ударам
 .game-unit--boat.game-unit--attacking .game-unit__deck,
 .game-unit--warship.game-unit--attacking .game-unit__deck {
-  animation: recoil var(--strike-period, 1s) ease-out infinite;
+  animation: recoil var(--strike-period, 1s) ease-out infinite var(--play-state, running);
 }
 
 @keyframes recoil {

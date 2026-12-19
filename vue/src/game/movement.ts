@@ -1,5 +1,3 @@
-// Основные функции для перемещения юнитов
-
 import { UNIT_TYPES } from './config'
 import { snapTo8Directions } from './coords'
 import { isSegmentFree } from './obstacles'
@@ -12,10 +10,8 @@ export const REPATH_SECONDS = 0.25
 const MAX_FRAME_SECONDS = 0.1
 const margin = (unit: Unit) => unitFootprint(unit).halfWidth
 
-// местность юнита: по ней проходимость проверяют и движение, и поиск пути
 const terrainOf = (unit: Unit) => UNIT_TYPES[unit.type].terrain
 
-// параметры навигации для юнита в мире сценария
 const navigationOptions = (world: CollisionWorld, unit: Unit) => ({
   units: world.units,
   ignoreId: unit.id,
@@ -23,7 +19,6 @@ const navigationOptions = (world: CollisionWorld, unit: Unit) => ({
   terrainMap: world.terrainMap,
 })
 
-// Игровое состояние меняется внутри синхронных mutations Vuex
 export const orderUnit = (world: CollisionWorld, unit: Unit, target: Point, reserved: readonly Footprint[] = []) => {
   if (!Number.isFinite(target.x) || !Number.isFinite(target.y)) {
     return
@@ -41,14 +36,12 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
     return
   }
   const seconds = Math.min(secondsPassed, MAX_FRAME_SECONDS)
-  // Обновляем по ID: занятое первым юнитом место сразу учитывается у следующих
   for (const unit of [...world.units].filter((unit) => unit.target).sort((a, b) => a.id - b.id)) {
     let budget = UNIT_TYPES[unit.type].speedPxPerSecond * seconds
     const options = navigationOptions(world, unit)
     if (!unit.path?.length) {
       unit.path = [unit.target]
     }
-    // Остаток шага переносим на следующую точку пути в том же кадре
     while (budget > 0 && unit.path.length) {
       const waypoint = unit.path[0]
       const dx = waypoint.x - unit.position.x
@@ -62,9 +55,7 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
       if (!isSegmentFree(unit.position, next, world.objects, margin(unit), options)) {
         unit.blockedFor = (unit.blockedFor ?? 0) + seconds
         if (unit.blockedFor >= REPATH_SECONDS) {
-          // Неполный маршрут не должен завершить временно заблокированный приказ
           const path = findPath(unit.position, unit.target, world.objects, margin(unit), { ...options, allowPartial: false })
-          // Сохраняем цель, если обхода пока нет: следующий поиск повторится по таймеру
           unit.path = path.length ? path : null
           if (path.length) {
             unit.target = path[path.length - 1]
@@ -74,7 +65,6 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
         break
       }
       unit.position = { ...next }
-      // нос смотрит по направлению шага: рисование судов в изометрии поворачивает корпус по этому углу
       if (distance > 0) {
         const rawAngle = Math.atan2(dy, dx)
         const isVessel = UNIT_TYPES[unit.type].shape === 'boat' || UNIT_TYPES[unit.type].shape === 'warship'

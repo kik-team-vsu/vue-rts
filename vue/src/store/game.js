@@ -1,8 +1,6 @@
 import { SCENARIOS, findScenarioById } from '@/game/scenarios'
 import { DEFAULT_GOAL, DEFAULT_MODE, GAME_MODES, RESOURCE_NAMES, getAliveGroupsByMode, getEconomyWinner } from '@/game/modes'
 
-// Партия: сценарий, режим игры, меню, пауза, время сценария и конец игры.
-// Сами элементы карты лежат в сторе world, выбор игрока - в сторе selection.
 
 const MUTATIONS = {
   SET_PAUSED: 'SET_PAUSED',
@@ -17,30 +15,24 @@ export default {
   namespaced: true,
   state () {
     return {
-      started: false, // false - показываем меню
+      started: false,
       paused: false,
       scenarioTime: 0,
-      // События сценария по времени, которые ещё не наступили
       pendingEvents: [],
       scenarioId: SCENARIOS[0].id,
-      // Режим игры из game/modes, от него зависит конец игры
       mode: DEFAULT_MODE,
-      // Цель режима экономики: ресурс и сколько единиц набрать
       economyGoal: { ...DEFAULT_GOAL },
     }
   },
   getters: {
     getStarted: (state) => state.started,
-    // Игра идёт, если сценарий выбран и игра не закончена
     isRunning: (state, getters) => state.started && !getters.isGameOver,
     getPaused: (state) => state.paused,
     getScenarioId: (state) => state.scenarioId,
     getMode: (state) => state.mode,
     getEconomyGoal: (state) => state.economyGoal,
-    // Живые группы по правилу режима, юниты и здания берём из стора world
     getAliveGroups: (state, getters, rootState, rootGetters) =>
       getAliveGroupsByMode(state.mode, rootGetters['world/getUnits'], rootGetters['world/getObjects']),
-    // Победитель: в экономике - кто набрал цель, в остальных режимах - единственная оставшаяся группа
     getWinner: (state, getters, rootState) => {
       if (state.mode === 'economy') {
         return getEconomyWinner(state.economyGoal, rootState.world.resources)
@@ -98,14 +90,12 @@ export default {
         commit(MUTATIONS.SET_MODE, mode)
       }
     },
-    // Цель экономики из меню: ресурс должен быть известен, количество - целое от 1 до 9999
     setEconomyGoal: ({ commit }, { resource, amount }) => {
       const count = Math.floor(Number(amount))
       if (resource in RESOURCE_NAMES && count >= 1 && count <= 9999) {
         commit(MUTATIONS.SET_GOAL, { resource, amount: count })
       }
     },
-    // Запустить сценарий по id
     loadScenario: ({ commit, dispatch }, id) => {
       const scenario = findScenarioById(id)
       if (scenario) {
@@ -117,7 +107,6 @@ export default {
         dispatch('events/clear', null, { root: true })
         dispatch('construction/cancel', null, { root: true })
         commit(MUTATIONS.START_SCENARIO, scenario)
-        // туман войны: вся карта закрыта, открыт только стартовый обзор групп
         dispatch('fog/reset', null, { root: true })
       }
     },
@@ -127,7 +116,6 @@ export default {
       dispatch('events/clear', null, { root: true })
       dispatch('construction/cancel', null, { root: true })
     },
-    // События сценария (на паузе и в меню не идут): наступившие становятся событиями move в сторе events
     runScenarioEvents: ({ state, commit, dispatch, getters }, secondsPassed) => {
       if (!state.started || state.paused || getters.isGameOver) {
         return

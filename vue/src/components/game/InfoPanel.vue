@@ -1,4 +1,3 @@
-<!-- Компонент для отрисоки информационной панели  -->
 <template>
   <div class="info-panel">
     <template v-if="selected">
@@ -79,14 +78,12 @@ const unit = computed(() => {
   if (!selectedObject) {
     return null
   }
-  // есть property target есть - значит это юнит
   if ('target' in selectedObject) {
     return selectedObject
   }
   return null
 })
 
-// определяем имя объекта для отображения
 const typeName = computed(() => {
   if (unit.value) {
     return UNIT_TYPES[unit.value.type].name
@@ -104,7 +101,6 @@ const unitType = computed(() => {
   return null
 })
 
-// характеристики зданий. у дерева и других объектов без maxHp будет null
 const buildingType = computed(() => {
   if (unit.value || !selected.value) {
     return null
@@ -116,7 +112,6 @@ const buildingType = computed(() => {
   return null
 })
 
-// характеристики месторождения (объекта с ресурсом): показываем тип ресурса и запас
 const depositType = computed(() => {
   if (unit.value || !selected.value) {
     return null
@@ -137,10 +132,8 @@ const RESOURCE_NAMES = {
   gold: 'Золото',
 }
 
-// грузоподъёмность юнита: сколько единиц ресурса он несёт (есть только у рабочих)
 const unitCapacity = computed(() => unitType.value?.carryCapacity)
 
-// груз рабочего: какой ресурс и сколько единиц из грузоподъёмности он несёт
 const unitCargo = computed(() => {
   const carrier = unit.value
   if (!carrier?.cargo || !carrier.cargoType) {
@@ -149,7 +142,6 @@ const unitCargo = computed(() => {
   return `${RESOURCE_NAMES[carrier.cargoType]} ${carrier.cargo} / ${unitCapacity.value}`
 })
 
-// запас ресурсов группы выбранного склада: рабочие группы сдали его на склад
 const stock = computed(() => {
   const group = selected.value?.group
   return (buildingType.value?.storage || buildingType.value?.market) && group
@@ -173,7 +165,6 @@ const unitSpeed = computed(() => {
   }
 })
 
-// по какой местности юнит может ходить
 const TERRAIN_NAMES = {
   land: 'суша',
   water: 'вода',
@@ -199,17 +190,14 @@ const unitWeapon = computed(() => {
   }
 })
 
-// что юнит делает сейчас - по его текущему событию
 const currentEvent = computed<GameEvent | null>(() => (unit.value ? store.getters['events/getCurrent'](unit.value.id) : null))
 
-// сколько приказов ждут после текущего
 const queuedCount = computed(() => (unit.value ? store.getters['events/getByActor'](unit.value.id).length - 1 : 0))
 
 const unitAction = computed(() => {
   if (!unit.value) {
     return undefined
   }
-  // добыча: у месторождения рабочий машет молотком, а иначе идёт - с грузом на склад, за грузом к месторождению
   if (currentEvent.value?.type === 'mining') {
     if (!unit.value.isMining) {
       return unit.value.cargo ? 'Везёт груз на склад' : 'Идёт добывать ресурс'

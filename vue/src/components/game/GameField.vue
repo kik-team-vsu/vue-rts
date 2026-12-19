@@ -1,9 +1,8 @@
-<!-- Основной компонент игрового поля -->
 <template>
   <div
       ref="screenView"
-      class="screen-view"
-      :class="{ 'screen-view--paused': paused }"
+      class="game-field"
+      :class="{ 'game-field--paused': paused }"
       @mousedown.left.capture="placeBuilding"
       @mousedown.left="(event) => startSelect(event)"
       @mousedown.middle.prevent="(event) => startDrag(event)"
@@ -12,16 +11,13 @@
       @mousemove="(event) => saveMouse(event)"
       @mouseleave="() => resetMouse()">
 
-    <div class="screen-view__world" :style="worldStyle">
+    <div class="game-field__world" :style="worldStyle">
       <GameGround />
 
-      <!-- В меню за местностью ничего не видно: объекты и юниты появятся после выбора сценария -->
       <template v-if="started">
-        <!-- Туман войны: закрывает землю; объекты и юниты рисуются поверх по правилам видимости -->
         <FogOverlay />
 
-        <div class="screen-view__layer screen-view__layer--objects">
-          <!-- Уничтоженный объект не пропадает сразу, а проигрывает анимацию destroy -->
+        <div class="game-field__layer game-field__layer--objects">
           <TransitionGroup name="destroy">
             <GameStaticObject
                 v-for="o in staticObjects"
@@ -35,8 +31,7 @@
           </TransitionGroup>
         </div>
 
-        <!-- Настилы мостов -->
-        <div class="screen-view__layer screen-view__layer--bridges">
+        <div class="game-field__layer game-field__layer--bridges">
           <TransitionGroup name="destroy">
             <GameStaticObject
                 v-for="o in bridges"
@@ -50,14 +45,12 @@
           </TransitionGroup>
         </div>
 
-        <!-- Приказы выбранных юнитов: путь и точка назначения -->
         <UnitOrders />
 
-        <!-- Кто кого атакует: линия от атакующего к текущей позиции цели -->
         <div
             v-for="attack in attacks"
             :key="'attack-line-' + attack.id"
-            class="screen-view__attack-line"
+            class="game-field__attack-line"
             :style="attack.lineStyle" />
 
         <TransitionGroup name="destroy">
@@ -74,7 +67,7 @@
         <div
             v-for="attack in attacks"
             :key="'attack-mark-' + attack.id"
-            class="screen-view__attack-mark"
+            class="game-field__attack-mark"
             :style="attack.markStyle" />
 
         <BuildingPreview
@@ -88,7 +81,7 @@
 
     <div
         v-if="selectionBox"
-        class="screen-view__selection-box"
+        class="game-field__selection-box"
         :style="selectionBoxStyle" />
   </div>
 </template>
@@ -109,16 +102,12 @@ import { unitIdsInsideBox } from '@/game/spatial'
 import type { ScreenBox } from '@/game/spatial'
 import type { BuildingType, DisplayObject, GameEvent, Point, Unit } from '@/game/types'
 
-// Рамка считается рамкой, только если мышь заметно сдвинули, иначе это обычный клик
 const MIN_SELECTION_PX = 5
-// При зажатой ПКМ точка назначения обновляется не чаще, чем раз в столько миллисекунд
 const FOLLOW_INTERVAL_MS = 150
 
-// Перетаскивание камеры средней кнопкой мыши
 let dragging = false
 let dragLast: Point = { x: 0, y: 0 }
 
-// Окно игры
 const store = useStore()
 const displayObjects = computed<DisplayObject[]>(() => store.getters['fog/getDisplayObjects'])
 const staticObjects = computed<DisplayObject[]>(() =>
@@ -141,7 +130,6 @@ const started = computed<boolean>(() => store.getters['game/getStarted'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const isRunning = computed<boolean>(() => store.getters['game/isRunning'])
 const screenView = ref<HTMLElement | null>(null)
-// Камера живёт в сторе camera, игровой цикл - в сторе engine
 const camera = computed<Point>(() => store.getters['camera/getPosition'])
 const mouse = { x: 0, y: 0 }
 let mouseInside = false
@@ -149,13 +137,10 @@ const resizeObserver = new ResizeObserver(([entry]) => {
   store.dispatch('construction/setViewport', { width: entry.contentRect.width, height: entry.contentRect.height })
 })
 
-// Ведение юнитов за курсором при зажатой ПКМ
 let following = false
 let lastFollowTime = 0
 
-// Выделение рамкой юнитов
 let selectStart: Point | null = null
-// Рамку начали с зажатым shift: найденные юниты добавляются к уже выбранным
 let selectAdditive = false
 const selectionBox = ref<ScreenBox | null>(null)
 
@@ -163,14 +148,11 @@ const worldStyle = computed(() => ({
   transform: `translate(${-camera.value.x}px, ${-camera.value.y}px)`,
 }))
 
-// Кто кого атакует: линия от атакующего к цели и кольцо на цели (цель - юнит или здание).
-// Цели может уже не быть - тогда атакующий скоро выйдет из режима атаки
 const attacks = computed(() => {
   const result = []
   for (const unit of visibleUnits.value) {
     if (unit.isAttacking && unit.targetId != null) {
       const target = store.getters['world/getById'](unit.targetId)
-      // цель в тумане не выдаём: линия только между видимыми
       const targetVisible = target && (target.type in UNIT_TYPES
         ? isUnitVisible.value(target)
         : store.getters['fog/isObjectVisible'](target))
@@ -212,7 +194,6 @@ const toWorld = (e: MouseEvent): Point => {
   })
 }
 
-// Курсор у края экрана двигает камеру
 const updateEdgeScroll = () => {
   const view = screenView.value
   if (!view || dragging || !mouseInside) {
@@ -252,14 +233,11 @@ const resetMouse = () => {
   store.dispatch('camera/setEdgeScroll', { x: 0, y: 0 })
 }
 
-// Статичный выбранный объект
 const clickedObjectId = (e: MouseEvent): number | null => {
   const element = (e.target as Element | null)?.closest<HTMLElement>('[data-object-id]')
   return element ? Number(element.dataset.objectId) : null
 }
 
-// ПКМ: приказ выбранным юнитам - добыча на месторождении, атака чужого юнита или здания под курсором,
-// иначе идти к точке строем. С зажатым Shift приказ добавляется в конец очереди, без Shift очередь заменяется
 const moveSelected = (e: MouseEvent) => {
   store.dispatch('events/orderByClick', {
     actorIds: selectedUnits.value.map((u) => u.id),
@@ -269,7 +247,6 @@ const moveSelected = (e: MouseEvent) => {
   })
 }
 
-// ПКМ нажата: сразу отдаём приказ и начинаем вести юнитов за курсором
 const startFollow = (e: MouseEvent) => {
   if (buildingType.value) {
     following = false
@@ -281,7 +258,6 @@ const startFollow = (e: MouseEvent) => {
   lastFollowTime = performance.now()
 }
 
-// Курсор двигается с зажатой ПКМ: переносим точку последнего приказа (force - без ограничения частоты)
 const follow = (e: MouseEvent, force = false) => {
   if (buildingType.value) {
     following = false
@@ -345,10 +321,8 @@ const getSelectionBox = (start: Point): ScreenBox => ({
   height: Math.abs(mouse.y - start.y),
 })
 
-// Рамка считается рамкой, только если мышь заметно сдвинули, иначе это обычный клик
 const isBigEnough = (box: ScreenBox) => box.width > MIN_SELECTION_PX || box.height > MIN_SELECTION_PX
 
-// Левая кнопка на пустом месте: начинаем тянуть рамку (клик по объекту сюда не доходит, там stop)
 const startSelect = (e: MouseEvent) => {
   if (!isRunning.value) {
     return
@@ -416,7 +390,6 @@ const onWindowMouseUp = (e: MouseEvent) => {
   }
 }
 
-// Компонент появился на странице - запускаем игровой цикл
 onMounted(() => {
   resizeObserver.observe(screenView.value!)
   store.dispatch('engine/start')
@@ -425,7 +398,6 @@ onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
 })
 
-// Если ушли со страницы игры - останавливаем цикл
 onUnmounted(() => {
   resizeObserver.disconnect()
   store.dispatch('construction/cancel')
@@ -440,7 +412,7 @@ onUnmounted(() => {
 <style scoped lang="scss">
 @use '@/assets/styles/mixins' as *;
 
-.screen-view {
+.game-field {
   position: relative;
   width: 100%;
   height: 100%;
@@ -457,7 +429,6 @@ onUnmounted(() => {
     will-change: transform;
   }
 
-  // Слои карты: объекты и юниты в глубине, настилы мостов - над судами под мостом
   &__layer {
     position: absolute;
 
@@ -470,41 +441,35 @@ onUnmounted(() => {
     }
   }
 
-  // Кто кого атакует: линия от атакующего к цели
   &__attack-line {
     z-index: $z-orders;
     transform-origin: left center;
     pointer-events: none;
-    animation: attack-pulse 1s ease-in-out infinite;
+    animation: attack-pulse 1s ease-in-out infinite var(--play-state, running);
 
     @include line(solid, rgba($danger-color, 0.85));
   }
 
-  // Кольцо атаки на цели
   &__attack-mark {
     z-index: $z-orders;
 
     @include target-mark(rgba($danger-color, 0.9));
   }
 
-  // Рамка выделения юнитов
   &__selection-box {
     position: absolute;
     border: 1px solid $selected-color;
     background: rgba($selected-color, 0.15);
     pointer-events: none;
   }
+
+  &--paused {
+    --play-state: paused;
+  }
 }
 
-// Пауза замораживает анимации всех вложенных компонентов
-.screen-view--paused :deep(*) {
-  animation-play-state: paused !important;
-}
-
-// Классы Vue-перехода TransitionGroup name="destroy" - единственное исключение
-// из БЭМ-именования: имена генерирует сам Vue
 .destroy-leave-active {
-  animation: destroy 0.4s ease-in forwards;
+  animation: destroy 0.4s ease-in forwards var(--play-state, running);
   transform-origin: bottom center;
   pointer-events: none;
 }
