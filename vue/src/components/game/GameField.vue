@@ -3,7 +3,7 @@
       ref="screenView"
       class="game-field"
       :class="{ 'game-field--paused': paused }"
-      @mousedown.left.capture="placeBuilding"
+      @mousedown.left.capture="(e) => placeBuilding(e)"
       @mousedown.left="(event) => startSelect(event)"
       @mousedown.middle.prevent="(event) => startDrag(event)"
       @mousedown.right="(event) => startFollow(event)"
@@ -24,10 +24,10 @@
                 :key="o.id"
                 :object="o"
                 :type="OBJECT_TYPES[o.type]"
-                :selected="selectedIds.includes(o.id) || minedIds.has(o.id)"
+                :selected="isHighlighted(o.id)"
                 :fogged="!!o.fogged"
                 :remembered-constructing="!!o.constructing"
-                @select="selectObject(o)"/>
+                @select="() => selectObject(o)"/>
           </TransitionGroup>
         </div>
 
@@ -41,7 +41,7 @@
                 :selected="selectedIds.includes(o.id)"
                 :fogged="!!o.fogged"
                 :remembered-constructing="!!o.constructing"
-                @select="selectObject(o)"/>
+                @select="() => selectObject(o)"/>
           </TransitionGroup>
         </div>
 
@@ -71,11 +71,9 @@
             :style="attack.markStyle" />
 
         <BuildingPreview
-            v-if="buildingType && buildingConfig && buildingPlacement"
+            v-if="buildingType && buildingPlacement"
             :type-id="buildingType"
-            :type="buildingConfig"
-            :placement="buildingPlacement"
-            :group="buildingGroup" />
+            :placement="buildingPlacement" />
       </template>
     </div>
 
@@ -100,7 +98,7 @@ import { CAMERA, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import { lineStyle, screenToWorld, worldToScreen } from '@/game/coords'
 import { unitIdsInsideBox } from '@/game/spatial'
 import type { ScreenBox } from '@/game/spatial'
-import type { BuildingType, DisplayObject, GameEvent, Point, Unit } from '@/game/types'
+import type { DisplayObject, GameEvent, Point, Unit } from '@/game/types'
 
 const MIN_SELECTION_PX = 5
 const FOLLOW_INTERVAL_MS = 150
@@ -120,11 +118,10 @@ const visibleUnits = computed<Unit[]>(() => units.value.filter((u) => isUnitVisi
 const selectedIds = computed<number[]>(() => store.getters['selection/getSelectedIds'])
 const minedIds = computed<Set<number>>(() => new Set(
     store.getters['events/getActive'].flatMap((e: GameEvent) => e.type === 'mining' && e.targetId !== null ? [e.targetId] : [])))
+const isHighlighted = (id: number) => selectedIds.value.includes(id) || minedIds.value.has(id)
 const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
 const buildingType = computed<string | null>(() => store.getters['construction/getTypeId'])
-const buildingConfig = computed<BuildingType | null>(() => store.getters['construction/getType'])
 const buildingPlacement = computed<BuildingPlacement | null>(() => store.getters['construction/getPlacement'])
-const buildingGroup = computed<number>(() => store.getters['construction/getGroup'])
 
 const started = computed<boolean>(() => store.getters['game/getStarted'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
@@ -151,21 +148,18 @@ const worldStyle = computed(() => ({
 const attacks = computed(() => {
   const result = []
   for (const unit of visibleUnits.value) {
-    if (unit.isAttacking && unit.targetId != null) {
+    if (unit.isAttacking) {
       const target = store.getters['world/getById'](unit.targetId)
       const targetVisible = target && (target.type in UNIT_TYPES
         ? isUnitVisible.value(target)
         : store.getters['fog/isObjectVisible'](target))
-      if (target && targetVisible) {
+      if (targetVisible) {
         const from = worldToScreen(unit.position)
         const to = worldToScreen(target.position)
         result.push({
           id: unit.id,
           lineStyle: lineStyle(from, to),
-          markStyle: {
-            left: to.x + 'px',
-            top: to.y + 'px',
-          },
+          markStyle: { left: to.x + 'px', top: to.y + 'px' },
         })
       }
     }
@@ -173,18 +167,8 @@ const attacks = computed(() => {
   return result
 })
 
-const selectionBoxStyle = computed(() => {
-  const box = selectionBox.value
-  if (!box) {
-    return {}
-  }
-  return {
-    left: box.left + 'px',
-    top: box.top + 'px',
-    width: box.width + 'px',
-    height: box.height + 'px',
-  }
-})
+const selectionBoxStyle = computed(() =>
+  Object.fromEntries(Object.entries(selectionBox.value ?? {}).map(([key, value]) => [key, value + 'px'])))
 
 const toWorld = (e: MouseEvent): Point => {
   const rect = screenView.value!.getBoundingClientRect()
@@ -200,15 +184,8 @@ const updateEdgeScroll = () => {
     store.dispatch('camera/setEdgeScroll', { x: 0, y: 0 })
     return
   }
-  const direction = (position: number, size: number) => {
-    if (position < CAMERA.edgePx) {
-      return -1
-    }
-    if (position > size - CAMERA.edgePx) {
-      return 1
-    }
-    return 0
-  }
+  const direction = (position: number, size: number) =>
+    position < CAMERA.edgePx ? -1 : position > size - CAMERA.edgePx ? 1 : 0
   store.dispatch('camera/setEdgeScroll', {
     x: direction(mouse.x, view.clientWidth),
     y: direction(mouse.y, view.clientHeight),
@@ -295,9 +272,7 @@ const onKeyDown = (e: KeyboardEvent) => {
   }
 }
 
-const select = (id: number | null) => {
-  store.dispatch('selection/select', id)
-}
+const select = (id: number | null) => store.dispatch('selection/select', id)
 
 const selectObject = (object: DisplayObject) => {
   if (!object.fogged) {
@@ -305,14 +280,7 @@ const selectObject = (object: DisplayObject) => {
   }
 }
 
-const selectUnit = (id: number, additive: boolean) => {
-  if (additive) {
-    store.dispatch('selection/toggleSelect', id)
-  }
-  else {
-    select(id)
-  }
-}
+const selectUnit = (id: number, additive: boolean) => (additive ? store.dispatch('selection/toggleSelect', id) : select(id))
 
 const getSelectionBox = (start: Point): ScreenBox => ({
   left: Math.min(start.x, mouse.x),

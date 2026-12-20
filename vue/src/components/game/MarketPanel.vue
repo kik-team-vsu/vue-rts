@@ -11,8 +11,8 @@
             class="market-panel__choice"
             :class="{ 'market-panel__choice--active': from === resource }"
             @mousedown.prevent
-            @click="chooseFrom(resource)">
-          {{ RESOURCE_SHORT[resource] }} {{ stock[resource] }}
+            @click="() => chooseFrom(resource)">
+          {{ RESOURCE_NAMES[resource] }} {{ stock[resource] }}
         </button>
       </div>
       <div class="market-panel__row">
@@ -24,8 +24,8 @@
             :class="{ 'market-panel__choice--active': to === resource }"
             :disabled="resource === from"
             @mousedown.prevent
-            @click="to = resource">
-          {{ RESOURCE_SHORT[resource] }}
+            @click="() => to = resource">
+          {{ RESOURCE_NAMES[resource] }}
         </button>
       </div>
       <div class="market-panel__row">
@@ -36,19 +36,15 @@
             class="market-panel__choice"
             :class="{ 'market-panel__choice--active': amount === lot }"
             @mousedown.prevent
-            @click="amount = lot">
+            @click="() => amount = lot">
           {{ lot }}
         </button>
       </div>
       <div class="market-panel__quote" :class="{ 'market-panel__quote--missing': !affordable }">
-        {{ quote.give }} {{ RESOURCE_SHORT[from] }} → {{ quote.receive }} {{ RESOURCE_SHORT[to] }}
-        <span class="market-panel__fee">(комиссия {{ quote.fee }} {{ RESOURCE_SHORT[to] }})</span>
+        {{ quote.give }} {{ RESOURCE_NAMES[from] }} → {{ quote.receive }} {{ RESOURCE_NAMES[to] }}
+        <span class="market-panel__fee">(комиссия {{ quote.fee }} {{ RESOURCE_NAMES[to] }})</span>
       </div>
-      <button
-          class="market-panel__trade"
-          :disabled="!canTrade"
-          @mousedown.prevent
-          @click="trade">
+      <button class="market-panel__trade" :disabled="!canTrade" @mousedown.prevent @click="() => trade()">
         {{ affordable ? 'Обменять' : 'Не хватает ресурса' }}
       </button>
     </template>
@@ -60,20 +56,12 @@ import { computed, ref } from 'vue'
 import { useStore } from 'vuex'
 import { MARKET_FEE, MARKET_LOTS, MARKET_RESOURCES, exchangeQuote } from '@/game/market'
 import { emptyStock } from '@/game/mining'
+import { RESOURCE_NAMES } from '@/game/modes'
 import type { ResourceType, StaticObject } from '@/game/types'
 
-const props = defineProps<{
-  market: StaticObject
-}>()
+const props = defineProps<{ market: StaticObject }>()
 
 const store = useStore()
-
-const RESOURCE_SHORT: Record<ResourceType, string> = {
-  wood: 'дерево',
-  stone: 'камень',
-  ore: 'руда',
-  gold: 'золото',
-}
 
 const resources = MARKET_RESOURCES
 const lots = MARKET_LOTS
@@ -98,14 +86,8 @@ const quote = computed(() => exchangeQuote(from.value, to.value, amount.value))
 const affordable = computed(() => stock.value[from.value] >= quote.value.give)
 const canTrade = computed(() => !paused.value && affordable.value && quote.value.receive > 0)
 
-const trade = () => {
-  store.dispatch('world/exchangeResources', {
-    marketId: props.market.id,
-    from: from.value,
-    to: to.value,
-    amount: amount.value,
-  })
-}
+const trade = () =>
+  store.dispatch('world/exchangeResources', { marketId: props.market.id, from: from.value, to: to.value, amount: amount.value })
 </script>
 
 <style scoped lang="scss">

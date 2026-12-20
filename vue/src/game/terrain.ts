@@ -9,16 +9,12 @@ export const DEFAULT_TERRAIN_ROWS = MAP.height / MAP.cell
 
 export const CELL_LAND = 0
 export const CELL_SAND = 1
-export const CELL_LAKE = 2
-export const CELL_RIVER_H = 3
-export const CELL_RIVER_V = 4
-export const CELL_MOUNTAIN = 5
+export const CELL_WATER = 2
 
-const isWaterCell = (cell: number): boolean => cell >= CELL_LAKE && cell <= CELL_RIVER_V
-const isSolidCell = (cell: number): boolean => cell === CELL_MOUNTAIN || isWaterCell(cell)
+const isWaterCell = (cell: number): boolean => cell === CELL_WATER
 
 const terrainClassOfCell = (cell: number): TerrainType =>
-    cell === CELL_MOUNTAIN ? 'mountain' : isWaterCell(cell) ? 'water' : 'land'
+    isWaterCell(cell) ? 'water' : 'land'
 
 export interface TerrainMap {
   cols: number
@@ -61,11 +57,8 @@ export const buildTerrainMap = (
     rows: number = DEFAULT_TERRAIN_ROWS,
 ): TerrainMap => {
   const cells = new Uint8Array(cols * rows)
-  for (const zone of zones.filter((zone) => zone.type !== 'mountain')) {
-    paintZone(cells, cols, rows, zone, zone.type === 'lake' ? CELL_LAKE : zone.rows > zone.cols ? CELL_RIVER_V : CELL_RIVER_H)
-  }
-  for (const zone of zones.filter((zone) => zone.type === 'mountain')) {
-    paintZone(cells, cols, rows, zone, CELL_MOUNTAIN)
+  for (const zone of zones) {
+    paintZone(cells, cols, rows, zone, CELL_WATER)
   }
   const water: number[] = []
   for (let i = 0; i < cells.length; i++) {
@@ -89,7 +82,7 @@ export const buildTerrainMap = (
       }
     }
   }
-  const hasSolid = cells.some(isSolidCell)
+  const hasSolid = cells.some(isWaterCell)
   return {
     cols,
     rows,
@@ -165,7 +158,7 @@ export const hasSolidTerrainUnder = (map: TerrainMap | undefined, area: Footprin
   const maxRow = Math.min(map.rows - 1, Math.ceil((area.position.y + area.halfHeight + map.height / 2) / MAP.cell) - 1)
   for (let row = minRow; row <= maxRow; row++) {
     for (let col = minCol; col <= maxCol; col++) {
-      if (isSolidCell(map.cells[row * map.cols + col])) {
+      if (isWaterCell(map.cells[row * map.cols + col])) {
         return true
       }
     }
@@ -184,11 +177,10 @@ export const isFootprintTerrainPassable = (
   for (let i = -1; i <= 1; i++) {
     for (let j = -1; j <= 1; j++) {
       const cell = terrainCellAt(map, x + i * dx, y + j * dy)
-      if (cell === CELL_MOUNTAIN) {
+      if (!(terrain === undefined || terrain === 'both' || terrainClassOfCell(cell) === terrain ||
+          isOnBridgeXY(x + i * dx, y + j * dy, bridges))) {
         return false
       }
-      if (!(terrain === undefined || terrain === 'both' || terrainClassOfCell(cell) === terrain ||
-          isOnBridgeXY(x + i * dx, y + j * dy, bridges))) return false
     }
   }
   return true

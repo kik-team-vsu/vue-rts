@@ -9,9 +9,6 @@ export const AUTO_ATTACK_RANGE = 2 * MAP.cell
 export const unitAttackRange = (unit: Unit): number =>
     UNIT_TYPES[unit.type]?.attackRange ?? ATTACK_RANGE
 
-export const isRangedUnit = (unit: Unit): boolean =>
-    UNIT_TYPES[unit.type]?.combatType === 'ranged' || unitAttackRange(unit) > ATTACK_RANGE
-
 export const attackRange = (unit: Unit, target: Unit): number => {
   const range = unitAttackRange(unit)
   const contact = (UNIT_TYPES[unit.type].width + UNIT_TYPES[target.type].width) / 2

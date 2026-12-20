@@ -19,5 +19,4 @@ export const THREE_SIDES: Scenario = {
         makeUnit(10, 'worker', 3, 60, -250),
     ],
     terrain: [],
-    events: [],
 }

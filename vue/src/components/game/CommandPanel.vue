@@ -4,12 +4,12 @@
       class="command-panel"
       :class="{ 'command-panel--collapsed': collapsed }"
       @mousedown.stop
-      @contextmenu.prevent="cancelBuilding">
+      @contextmenu.prevent="() => cancelBuilding()">
     <button
         class="command-panel__toggle"
         :aria-expanded="!collapsed"
         @mousedown.prevent
-        @click="collapsed = !collapsed">
+        @click="() => collapsed = !collapsed">
       Строительство
     </button>
     <div v-show="!collapsed" class="command-panel__content">
@@ -23,7 +23,7 @@
             :style="{ backgroundColor: nation.color }"
             :title="nation.name"
             @mousedown.prevent
-            @click="chooseGroup(nation.id)">
+            @click="() => chooseGroup(nation.id)">
           {{ nation.id }}
         </button>
       </div>
@@ -34,9 +34,9 @@
             :key="building.id"
             class="command-panel__button command-panel__button--build"
             :class="{ 'command-panel__button--active': buildingType === building.id }"
-            :disabled="paused || isBuildingAtLimit(building.id) || !canAfford(stock, building.cost)"
+            :disabled="isBuildingDisabled(building.id, building.cost)"
             @mousedown.prevent
-            @click="startBuilding(building.id)">
+            @click="() => startBuilding(building.id)">
           <span class="command-panel__label">{{ building.name }} {{ building.size }}×{{ building.size }} ({{ buildingCount(building.id) }}/{{ building.maxPerGroup }})</span>
           <span class="command-panel__cost">
             <span
@@ -49,7 +49,7 @@
       </div>
       <template v-if="buildingType">
         <div class="command-panel__hint">ЛКМ — построить<br>ПКМ или Esc — отменить</div>
-        <button class="command-panel__button command-panel__button--cancel" @click="cancelBuilding">Отмена</button>
+        <button class="command-panel__button command-panel__button--cancel" @click="() => cancelBuilding()">Отмена</button>
       </template>
       <MarketPanel v-if="selectedMarket" :key="selectedMarket.id" :market="selectedMarket" />
       <button
@@ -57,11 +57,11 @@
           :key="command.id"
           class="command-panel__button"
           :class="{ 'command-panel__button--spawn': command.action === 'world/spawnUnit' }"
-          :disabled="command.action === 'world/spawnUnit' && (isProducing || isConstructing || isAtLimit(command.payload) || isUnaffordable(command.payload))"
+          :disabled="isCommandDisabled(command)"
           @mousedown.prevent
           @click="() => run(command)">
         <span
-            v-if="production !== null && production.unitType === command.payload"
+            v-if="isProducingUnit(command.payload)"
             class="command-panel__progress"
             :style="{ width: progressPercent + '%' }" />
         <span class="command-panel__label">{{ buttonLabel(command) }}</span>
@@ -85,6 +85,7 @@ import MarketPanel from './MarketPanel.vue'
 import { getBuildingType } from '@/game/building'
 import { isMarket } from '@/game/market'
 import { canAfford, emptyStock } from '@/game/mining'
+import { RESOURCE_NAMES } from '@/game/modes'
 import type { Command, Nation, ProductionJob, ResourceCost, ResourceType, StaticObject, Unit } from '@/game/types'
 
 const store = useStore()
@@ -104,119 +105,69 @@ const nations = computed<Nation[]>(() => store.getters['nations/getAll'])
 const selectedNationName = computed<string>(() => store.getters['nations/getName'](selectedGroup.value))
 const chooseGroup = (group: number) => store.dispatch('construction/setGroup', group)
 
-const RESOURCE_SHORT: Record<ResourceType, string> = {
-  wood: 'дерево',
-  stone: 'камень',
-  ore: 'руда',
-  gold: 'золото',
-}
-
-const resourcePart = (resource: ResourceType, amount: number | undefined, stock?: Record<ResourceType, number>) => ({
-  resource,
-  text: `${RESOURCE_SHORT[resource]} ${amount}`,
-  missing: (stock?.[resource] ?? 0) < (amount ?? 0),
-})
-
 const stock = computed<Record<ResourceType, number>>(() =>
     store.getters['world/getResources'](selectedGroup.value) ?? emptyStock())
 
 const costParts = (cost: ResourceCost, groupStock?: Record<ResourceType, number>) =>
-    (Object.keys(cost) as ResourceType[]).map((resource, index) => {
-      const part = resourcePart(resource, cost[resource], groupStock)
-      return index > 0 ? { ...part, text: ' · ' + part.text } : part
-    })
+    (Object.keys(cost) as ResourceType[]).map((resource, index) => ({
+      resource,
+      text: `${index > 0 ? ' · ' : ''}${RESOURCE_NAMES[resource]} ${cost[resource]}`,
+      missing: (groupStock?.[resource] ?? 0) < (cost[resource] ?? 0),
+    }))
 
 const buildingCount = (typeId: string) =>
     store.getters['world/countObjectsOfType'](selectedGroup.value, typeId)
-const isBuildingAtLimit = (typeId: string) => {
-  const type = getBuildingType(typeId)
-  return type !== null && buildingCount(typeId) >= type.maxPerGroup
-}
+const isBuildingAtLimit = (typeId: string) => buildingCount(typeId) >= (getBuildingType(typeId)?.maxPerGroup ?? 0)
+const isBuildingDisabled = (typeId: string, cost: ResourceCost) => paused.value || isBuildingAtLimit(typeId) || !canAfford(stock.value, cost)
 const selectedUnits = computed(() => store.getters['selection/getSelectedUnits'])
 const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
 
-const selectedMarket = computed<StaticObject | null>(() => {
-  const building = selected.value
-  return building && !('target' in building) && isMarket(building) ? building : null
-})
+const selectedMarket = computed(() => (isMarket(selected.value) ? selected.value : null))
 
-const production = computed<ProductionJob | null>(() => {
-  const building = selected.value
-  if (!building) {
-    return null
-  }
-  return store.getters['world/getProductionByBuilding'](building.id)
-})
+const production = computed<ProductionJob | null>(() =>
+  selected.value ? store.getters['world/getProductionByBuilding'](selected.value.id) : null)
 const isProducing = computed(() => production.value !== null)
 
-const isConstructing = computed(() => {
-  const building = selected.value
-  return building !== null && store.getters['world/getConstructionByObject'](building.id) !== null
-})
-const progressPercent = computed(() => {
-  const job = production.value
-  if (!job) {
-    return 0
-  }
-  return Math.floor(Math.min(1, job.elapsed / job.duration) * 100)
-})
+const isConstructing = computed(() =>
+  !!selected.value && store.getters['world/getConstructionByObject'](selected.value.id) !== null)
+const progressPercent = computed(() =>
+  production.value ? Math.floor(Math.min(1, production.value.elapsed / production.value.duration) * 100) : 0)
 
-const unitCount = (unitType?: string) => {
-  const building = selected.value
-  if (!building || unitType === undefined) {
-    return 0
-  }
-  return store.getters['world/countUnitsOfType'](building.group, unitType)
-}
+const unitCount = (unitType?: string) => (selected.value && unitType !== undefined
+  ? store.getters['world/countUnitsOfType'](selected.value.group, unitType) : 0)
 
 const isAtLimit = (unitType?: string) =>
     unitType !== undefined && unitCount(unitType) >= UNIT_TYPES[unitType].maxPerGroup
 
-const spawnStock = computed<Record<ResourceType, number> | undefined>(() => {
-  const building = selected.value
-  return building ? store.getters['world/getResources'](building.group) : undefined
-})
+const spawnStock = computed<Record<ResourceType, number> | undefined>(() =>
+  selected.value ? store.getters['world/getResources'](selected.value.group) : undefined)
 const isUnaffordable = (unitType?: string) =>
     unitType !== undefined && !canAfford(spawnStock.value, UNIT_TYPES[unitType].cost)
+
+const isProducingUnit = (unitType?: string) => production.value !== null && production.value.unitType === unitType
+const isCommandDisabled = (command: Command) => command.action === 'world/spawnUnit' &&
+  (isProducing.value || isConstructing.value || isAtLimit(command.payload) || isUnaffordable(command.payload))
 
 const buttonLabel = (command: Command) => {
   if (command.action !== 'world/spawnUnit' || command.payload === undefined) {
     return command.label
   }
-  if (production.value && production.value.unitType === command.payload) {
+  if (isProducingUnit(command.payload)) {
     return `${command.label} (${progressPercent.value}%)`
   }
   return `${command.label} (${unitCount(command.payload)}/${UNIT_TYPES[command.payload].maxPerGroup})`
 }
 
-const spawnCommands = computed<Command[]>(() => {
-  const building = selected.value
-  if (!building || !(building.type in OBJECT_TYPES)) {
-    return []
-  }
-  const type = OBJECT_TYPES[building.type]
-  const spawns = 'spawns' in type ? type.spawns ?? [] : []
-  return spawns.map((unitType) => ({
-    id: 'spawn-' + unitType,
-    label: 'Создать: ' + UNIT_TYPES[unitType].name,
-    action: 'world/spawnUnit',
-    payload: unitType,
-  }))
-})
+const spawnCommands = computed<Command[]>(() => (getBuildingType(selected.value?.type ?? '')?.spawns ?? []).map((unitType) => ({
+  id: 'spawn-' + unitType,
+  label: 'Создать: ' + UNIT_TYPES[unitType].name,
+  action: 'world/spawnUnit',
+  payload: unitType,
+})))
 
-const commands = computed<Command[]>(() => {
-  if (!isRunning.value) {
-    return []
-  }
-  if (selectedUnits.value.length > 0) {
-    return [COMMANDS.destroy]
-  }
-  return spawnCommands.value
-})
+const commands = computed<Command[]>(() => (selectedUnits.value.length > 0 ? [COMMANDS.destroy] : spawnCommands.value))
 
-const run = (command: Command) => {
-  store.dispatch(command.action, command.payload)
-}
+const run = (command: Command) => store.dispatch(command.action, command.payload)
 </script>
 
 <style scoped lang="scss">
@@ -322,14 +273,7 @@ const run = (command: Command) => {
       opacity: 0.8;
     }
 
-    &--spawn {
-      background: $action-color;
-
-      &:hover {
-        background: $action-color-hover;
-      }
-    }
-
+    &--spawn,
     &--build {
       background: $action-color;
 

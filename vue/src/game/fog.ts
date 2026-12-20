@@ -33,7 +33,7 @@ export const clearVisible = (grid: FogGrid): void => {
 }
 
 export const revealCircle = (grid: FogGrid, center: Point, radius: number): void => {
-  if (!(radius > 0) || !Number.isFinite(center.x) || !Number.isFinite(center.y)) {
+  if (radius <= 0) {
     return
   }
   const col0 = (center.x + MAP.width / 2) / MAP.cell
@@ -52,11 +52,6 @@ export const revealCircle = (grid: FogGrid, center: Point, radius: number): void
       }
     }
   }
-  const col = Math.floor(col0)
-  const row = Math.floor(row0)
-  if (col >= 0 && col < FOG_COLS && row >= 0 && row < FOG_ROWS) {
-    grid[row * FOG_COLS + col] |= FOG_EXPLORED | FOG_VISIBLE
-  }
 }
 
 export const updateFogGrid = (grid: FogGrid, sources: readonly (StaticObject | Unit)[]): void => {
@@ -74,14 +69,14 @@ const cellRange = (area: Footprint) => {
   return minCol > maxCol || minRow > maxRow ? null : { minCol, maxCol, minRow, maxRow }
 }
 
-const someCell = (grid: FogGrid, area: Footprint, flag: number): boolean => {
+const someCell = (grid: FogGrid, area: Footprint, test: (cell: number) => boolean): boolean => {
   const range = cellRange(area)
   if (!range) {
     return false
   }
   for (let row = range.minRow; row <= range.maxRow; row++) {
     for (let col = range.minCol; col <= range.maxCol; col++) {
-      if (grid[row * FOG_COLS + col] & flag) {
+      if (test(grid[row * FOG_COLS + col])) {
         return true
       }
     }
@@ -89,22 +84,10 @@ const someCell = (grid: FogGrid, area: Footprint, flag: number): boolean => {
   return false
 }
 
-export const isAreaVisible = (grid: FogGrid, area: Footprint): boolean => someCell(grid, area, FOG_VISIBLE)
+export const isAreaVisible = (grid: FogGrid, area: Footprint): boolean => someCell(grid, area, (cell) => !!(cell & FOG_VISIBLE))
 
-export const isAreaExplored = (grid: FogGrid, area: Footprint): boolean => {
-  const range = cellRange(area)
-  if (!range) {
-    return false
-  }
-  for (let row = range.minRow; row <= range.maxRow; row++) {
-    for (let col = range.minCol; col <= range.maxCol; col++) {
-      if (!(grid[row * FOG_COLS + col] & FOG_EXPLORED)) {
-        return false
-      }
-    }
-  }
-  return true
-}
+export const isAreaExplored = (grid: FogGrid, area: Footprint): boolean =>
+  !!cellRange(area) && !someCell(grid, area, (cell) => !(cell & FOG_EXPLORED))
 
 export const snapshotObject = (object: StaticObject, constructing: boolean, previous?: DisplayObject): DisplayObject => {
   if (previous && previous.hp === object.hp && previous.amount === object.amount &&
@@ -134,7 +117,6 @@ export const updateMemory = (
     }
   }
 }
-
 
 const FOG_RGB = [10, 10, 12]
 const ALPHA_HIDDEN = 255

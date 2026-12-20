@@ -19,14 +19,11 @@ const rowOf = (state, group) => {
 
 export default {
   namespaced: true,
-  state () {
-    return {
-      groups: {},
-      lastHit: {},
-    }
-  },
+  state: () => ({
+    groups: {},
+    lastHit: {},
+  }),
   getters: {
-    getGroups: (state) => state.groups,
     getRows: (state, getters, rootState) => Object.keys(state.groups)
       .map(Number)
       .sort((a, b) => a - b)
@@ -46,7 +43,9 @@ export default {
       if (isBuilding) {
         row.killedBuildings++
       }
-      else row.killedUnits++
+      else {
+        row.killedUnits++
+      }
     },
     [MUTATIONS.RESTORE]: (state, saved) => {
       state.groups = saved.groups

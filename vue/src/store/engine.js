@@ -10,14 +10,9 @@ let lastTime = 0
 
 export default {
   namespaced: true,
-  state () {
-    return {
-      running: false,
-    }
-  },
-  getters: {
-    isRunning: (state) => state.running,
-  },
+  state: () => ({
+    running: false,
+  }),
   mutations: {
     [MUTATIONS.SET_RUNNING]: (state, running) => {
       state.running = running
@@ -48,17 +43,16 @@ export default {
       if (!rootGetters['game/isRunning'] || rootState.game.paused) {
         return
       }
-      dispatch('game/runScenarioEvents', secondsPassed, { root: true })
       dispatch('events/updateAutoAttack', null, { root: true })
       dispatch('events/startPending', null, { root: true })
       dispatch('events/updateAttacks', secondsPassed, { root: true })
       dispatch('events/updateMining', secondsPassed, { root: true })
       dispatch('world/moveUnits', secondsPassed, { root: true })
-          dispatch('events/finishArrived', null, { root: true })
-          dispatch('world/removeDead', null, { root: true })
-          dispatch('world/updateProduction', secondsPassed, { root: true })
-          dispatch('world/updateConstruction', secondsPassed, { root: true })
-          dispatch('fog/update', null, { root: true })
+      dispatch('events/finishArrived', null, { root: true })
+      dispatch('world/removeDead', null, { root: true })
+      dispatch('world/updateProduction', secondsPassed, { root: true })
+      dispatch('world/updateConstruction', secondsPassed, { root: true })
+      dispatch('fog/update', null, { root: true })
     },
   },
 }

@@ -1,16 +1,18 @@
 <template>
-  <template v-for="order in orders" :key="order.id">
-    <div
-        v-for="(style, index) in order.pathStyles"
-        :key="index"
-        class="unit-orders__path-line"
-        :class="{ 'unit-orders__path-line--queued': order.queued }"
-        :style="style" />
-    <div
-        class="unit-orders__target-mark"
-        :class="{ 'unit-orders__target-mark--queued': order.queued }"
-        :style="order.targetStyle" />
-  </template>
+  <div class="unit-orders">
+    <template v-for="order in orders" :key="order.id">
+      <div
+          v-for="(style, index) in order.pathStyles"
+          :key="index"
+          class="unit-orders__path-line"
+          :class="{ 'unit-orders__path-line--queued': order.queued }"
+          :style="style" />
+      <div
+          class="unit-orders__target-mark"
+          :class="{ 'unit-orders__target-mark--queued': order.queued }"
+          :style="order.targetStyle" />
+    </template>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -28,10 +30,7 @@ const toOrder = (id: number, worldPoints: Point[], queued: boolean) => {
   return {
     id,
     queued,
-    targetStyle: {
-      left: to.x + 'px',
-      top: to.y + 'px',
-    },
+    targetStyle: { left: to.x + 'px', top: to.y + 'px' },
     pathStyles: points.slice(1).map((point, index) => lineStyle(points[index], point)),
   }
 }

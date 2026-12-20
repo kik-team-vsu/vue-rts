@@ -13,7 +13,6 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import { MAP } from '@/game/config'
 import { FOG_COLS, FOG_ROWS, paintFogImage } from '@/game/fog'
-import type { FogGrid } from '@/game/fog'
 
 const store = useStore()
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -42,8 +41,7 @@ const draw = () => {
     return
   }
   image ??= context.createImageData(FOG_COLS, FOG_ROWS)
-  const grid: FogGrid | null = store.getters['fog/getGrid'](viewer.value)
-  paintFogImage(grid, image.data)
+  paintFogImage(store.getters['fog/getGrid'](viewer.value), image.data)
   context.putImageData(image, 0, 0)
 }
 

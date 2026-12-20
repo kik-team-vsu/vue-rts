@@ -120,6 +120,11 @@ export const isSegmentFreeStatic = (
   return true
 }
 
+export const dynamicBlockers = (options: NavigationOptions): Footprint[] => [
+  ...(options.units ?? []).filter((unit) => unit.id !== options.ignoreId).map(unitFootprint),
+  ...(options.reserved ?? []),
+]
+
 export const isSweepBlockersFree = (
   from: Point, to: Point, blockers: readonly Footprint[], margin: number,
 ): boolean => sweepFootprintsFree(blockers, from, to, squareFootprint(from, margin))
@@ -127,7 +132,4 @@ export const isSweepBlockersFree = (
 export const isSegmentFree = (
   from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: NavigationOptions = {},
 ): boolean => isSegmentFreeStatic(from, to, objects, margin, options) &&
-  isSweepBlockersFree(from, to, [
-    ...(options.units ?? []).filter((unit) => unit.id !== options.ignoreId).map(unitFootprint),
-    ...(options.reserved ?? []),
-  ], margin)
+  isSweepBlockersFree(from, to, dynamicBlockers(options), margin)

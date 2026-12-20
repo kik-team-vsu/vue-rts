@@ -11,33 +11,33 @@ const MUTATIONS = {
   RESTORE: 'RESTORE',
 }
 
-const gridOf = (state, group) => {
-  if (!state.grids[group]) {
-    state.grids[group] = createFogGrid()
+const ensure = (items, group, create) => {
+  if (!items[group]) {
+    items[group] = create()
   }
-  return state.grids[group]
+  return items[group]
 }
 
 const track = (state) => state.version
 
-const memoryOf = (state, group) => {
-  if (!state.memory[group]) {
-    state.memory[group] = new Map()
+const isVisible = (state, active, item, footprint) => {
+  track(state)
+  if (!active || item.group === state.viewer) {
+    return true
   }
-  return state.memory[group]
+  const grid = state.grids[state.viewer]
+  return !!grid && isAreaVisible(grid, footprint(item))
 }
 
 export default {
   namespaced: true,
-  state () {
-    return {
-      enabled: true,
-      viewer: PLAYER_GROUP,
-      version: 0,
-      grids: markRaw({}),
-      memory: markRaw({}),
-    }
-  },
+  state: () => ({
+    enabled: true,
+    viewer: PLAYER_GROUP,
+    version: 0,
+    grids: markRaw({}),
+    memory: markRaw({}),
+  }),
   getters: {
     isEnabled: (state) => state.enabled,
     getViewer: (state) => state.viewer,
@@ -47,22 +47,8 @@ export default {
       track(state)
       return state.grids[group] ?? null
     },
-    isUnitVisible: (state, getters) => (unit) => {
-      track(state)
-      if (!getters.isActive || unit.group === state.viewer) {
-        return true
-      }
-      const grid = state.grids[state.viewer]
-      return !!grid && isAreaVisible(grid, unitFootprint(unit))
-    },
-    isObjectVisible: (state, getters) => (object) => {
-      track(state)
-      if (!getters.isActive || object.group === state.viewer) {
-        return true
-      }
-      const grid = state.grids[state.viewer]
-      return !!grid && isAreaVisible(grid, staticFootprint(object))
-    },
+    isUnitVisible: (state, getters) => (unit) => isVisible(state, getters.isActive, unit, unitFootprint),
+    isObjectVisible: (state, getters) => (object) => isVisible(state, getters.isActive, object, staticFootprint),
     isObjectKnown: (state, getters) => (object) =>
       getters.isObjectVisible(object) || !!state.memory[state.viewer]?.has(object.id),
     isAreaExplored: (state, getters) => (group, area) => {
@@ -102,7 +88,7 @@ export default {
     [MUTATIONS.RESET]: (state, groups) => {
       state.grids = markRaw({})
       state.memory = markRaw({})
-      groups.forEach((group) => gridOf(state, group))
+      groups.forEach((group) => ensure(state.grids, group, createFogGrid))
       if (!groups.includes(state.viewer)) {
         state.viewer = PLAYER_GROUP
       }
@@ -120,9 +106,9 @@ export default {
         }
       }
       for (const group of new Set([...Object.keys(state.grids).map(Number), ...sources.keys()])) {
-        const grid = gridOf(state, group)
+        const grid = ensure(state.grids, group, createFogGrid)
         updateFogGrid(grid, sources.get(group) ?? [])
-        updateMemory(memoryOf(state, group), grid, objects, staticFootprint, (object) => building.has(object.id))
+        updateMemory(ensure(state.memory, group, () => new Map()), grid, objects, staticFootprint, (object) => building.has(object.id))
       }
       state.version++
     },

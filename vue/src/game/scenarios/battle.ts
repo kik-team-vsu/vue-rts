@@ -19,10 +19,4 @@ export const BATTLE: Scenario = {
     makeUnit(10, 'worker', 2, 420, 0),
   ],
   terrain: [],
-  events: [
-    { at: 3, unitId: 8, target: { x: 60, y: -60 } },
-    { at: 3, unitId: 9, target: { x: 60, y: 60 } },
-    { at: 6, unitId: 5, target: { x: -60, y: -60 } },
-    { at: 6, unitId: 6, target: { x: -60, y: 60 } },
-  ],
 }

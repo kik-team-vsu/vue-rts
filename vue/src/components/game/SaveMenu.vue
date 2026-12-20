@@ -5,13 +5,13 @@
       <span class="save-menu__slot-number">Слот {{ slot.slot }}</span>
       <span v-if="slot.empty" class="save-menu__empty">— пусто —</span>
       <span v-else class="save-menu__info">
-        {{ new Date(slot.timestamp).toLocaleString() }}
+        {{ formatTime(slot.timestamp) }}
         <small>({{ scenarioName(slot.scenarioId) }}, {{ modeName(slot.mode) }})</small>
       </span>
       <div class="save-menu__actions">
-        <button class="save-menu__button" @click="save(slot.slot)" title="Сохранить">Сохранить</button>
-        <button class="save-menu__button" :disabled="slot.empty" @click="load(slot.slot)" title="Загрузить слот">Загрузить</button>
-        <button class="save-menu__button" :disabled="slot.empty" @click="del(slot.slot)" title="Удалить слот">Удалить</button>
+        <button class="save-menu__button" @click="() => save(slot.slot)" title="Сохранить">Сохранить</button>
+        <button class="save-menu__button" :disabled="slot.empty" @click="() => load(slot.slot)" title="Загрузить слот">Загрузить</button>
+        <button class="save-menu__button" :disabled="slot.empty" @click="() => del(slot.slot)" title="Удалить слот">Удалить</button>
       </div>
     </div>
   </div>
@@ -28,17 +28,16 @@ const slots = computed(() => store.state.save.slots)
 
 const scenarioName = (id) => findScenarioById(id)?.name ?? id
 const modeName = (id) => getModeInfo(id).name
+const formatTime = (timestamp) => new Date(timestamp).toLocaleString()
 
 onMounted(() => store.dispatch('save/refreshSlots'))
 
-function save(slot) {
+const save = (slot) => {
   store.dispatch('save/saveGame', slot)
   store.dispatch('save/refreshSlots')
 }
-function load(slot) {
-  store.dispatch('save/loadGame', slot)
-}
-function del(slot) {
+const load = (slot) => store.dispatch('save/loadGame', slot)
+const del = (slot) => {
   store.dispatch('save/deleteSave', slot)
   store.dispatch('save/refreshSlots')
 }

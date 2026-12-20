@@ -9,13 +9,13 @@ export interface Nation {
   color: string
 }
 
-export type TerrainType = 'land' | 'water' | 'mountain'
+export type TerrainType = 'land' | 'water'
 
 export type ResourceType = 'wood' | 'stone' | 'ore' | 'gold'
 
 export type ResourceCost = Partial<Record<ResourceType, number>>
 
-export type TerrainZoneType = 'lake' | 'river' | 'mountain'
+export type TerrainZoneType = 'water'
 
 export interface TerrainZone {
   type: TerrainZoneType
@@ -36,7 +36,6 @@ export interface ObjectType {
   roofType?: 'pyramid' | 'battlements'
   branchColor?: string
   groundColor?: string
-  image?: string
   passable?: boolean
   resource?: ResourceType
   resourceAmount?: number
@@ -67,8 +66,8 @@ export interface UnitType extends Omit<ObjectType, 'shape'> {
   buildSeconds: number
   maxPerGroup: number
   terrain?: TerrainType | 'both'
-  shape?: 'human' | 'boat' | 'warship'
-  weapon?: 'axe' | 'hammer' | 'bow'
+  shape?: 'human' | 'boat'
+  weapon?: 'axe' | 'bow'
   footprint?: number
   carryCapacity?: number
   cost: ResourceCost
@@ -77,12 +76,6 @@ export interface UnitType extends Omit<ObjectType, 'shape'> {
 export interface ProductionJob {
   buildingId: number
   unitType: string
-  elapsed: number
-  duration: number
-}
-
-export interface ConstructionJob {
-  objectId: number
   elapsed: number
   duration: number
 }
@@ -98,6 +91,8 @@ export interface StaticObject extends GameObject {
   type: string
   hp?: number
   amount?: number
+  length?: number
+  vertical?: boolean
 }
 
 export interface DisplayObject extends StaticObject {
@@ -135,12 +130,6 @@ export interface GameEvent {
   nextId: number | null
 }
 
-export interface ScenarioEvent {
-  at: number
-  unitId: number
-  target: Point
-}
-
 export interface Scenario {
   id: string
   name: string
@@ -149,7 +138,6 @@ export interface Scenario {
   objects: StaticObject[]
   units: Unit[]
   terrain: TerrainZone[]
-  events: ScenarioEvent[]
   resources?: Record<number, ResourceCost>
 }
 

@@ -5,7 +5,7 @@
         v-for="run in terrainRuns"
         :key="run.key"
         class="game-ground__zone"
-        :class="`game-ground__zone--${run.cls}`"
+        :class="run.cls"
         :style="runStyle(run)" />
   </div>
 </template>
@@ -14,7 +14,7 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { MAP } from '@/game/config'
-import { CELL_LAKE, CELL_MOUNTAIN, CELL_RIVER_H, CELL_RIVER_V, CELL_SAND, terrainRects } from '@/game/terrain'
+import { CELL_SAND, CELL_WATER, terrainRects } from '@/game/terrain'
 import type { TerrainMap, TerrainRect } from '@/game/terrain'
 
 const TEXTURE_SIZE = 250
@@ -40,10 +40,7 @@ const groundStyle = computed(() => {
 
 const RUN_CLASS: Record<number, string> = {
   [CELL_SAND]: 'sand',
-  [CELL_LAKE]: 'lake',
-  [CELL_RIVER_H]: 'river',
-  [CELL_RIVER_V]: 'river-v',
-  [CELL_MOUNTAIN]: 'mountain',
+  [CELL_WATER]: 'water',
 }
 
 interface TerrainRun extends TerrainRect {
@@ -51,13 +48,11 @@ interface TerrainRun extends TerrainRect {
   cls: string
 }
 
-const terrainRuns = computed<TerrainRun[]>(() =>
-    terrainRects(activeMap.value).flatMap((rect) => {
-      const cls = RUN_CLASS[rect.code] ?? ''
-      return cls ? [{ ...rect, cls, key: `${rect.code}:${rect.col}:${rect.row}` }] : []
-    }))
+const terrainRuns = computed<TerrainRun[]>(() => terrainRects(activeMap.value)
+    .filter((rect) => RUN_CLASS[rect.code])
+    .map((rect) => ({ ...rect, key: `${rect.code}:${rect.col}:${rect.row}`, cls: `game-ground__zone--${RUN_CLASS[rect.code]}` })))
 
-const runStyle = (run: TerrainRun) => {
+const runStyle = (run: TerrainRect) => {
   const { width, height } = activeMap.value
   const left = -width / 2 + run.col * MAP.cell
   const top = -height / 2 + run.row * MAP.cell
@@ -92,28 +87,14 @@ const runStyle = (run: TerrainRun) => {
 
   @include iso-flat;
 
-  &--lake {
+  &--water {
     background-color: $water-color;
-    background-image: url('../../assets/lake.svg');
-  }
-
-  &--river {
-    background-color: $water-color;
-    background-image: url('../../assets/river.svg');
-  }
-
-  &--river-v {
-    background-color: $water-color;
-    background-image: url('../../assets/river-vertical.svg');
+    background-image: url('../../assets/water.svg');
   }
 
   &--sand {
     background-color: $sand-color;
     background-image: url('../../assets/sand.svg');
-  }
-
-  &--mountain {
-    background-image: url('../../assets/mountain.svg');
   }
 }
 </style>

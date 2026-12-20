@@ -2,13 +2,17 @@ const MUTATIONS = {
     SET_SELECTED_IDS: 'SET_SELECTED_IDS',
 }
 
+const setIfRunning = (commit, rootGetters, ids) => {
+    if (rootGetters['game/isRunning']) {
+        commit(MUTATIONS.SET_SELECTED_IDS, ids)
+    }
+}
+
 export default {
     namespaced: true,
-    state() {
-        return {
-            selectedIds: [],
-        }
-    },
+    state: () => ({
+        selectedIds: [],
+    }),
     getters: {
         getSelectedIds: (state) => state.selectedIds,
         getSelected: (state, getters, rootState, rootGetters) => {
@@ -26,31 +30,15 @@ export default {
         },
     },
     actions: {
-        select: ({commit, rootGetters}, id) => {
-            if (!rootGetters['game/isRunning']) {
-                return
-            }
-            commit(MUTATIONS.SET_SELECTED_IDS, id === null ? [] : [id])
-        },
-        selectMany: ({commit, rootGetters}, ids) => {
-            if (!rootGetters['game/isRunning']) {
-                return
-            }
-            commit(MUTATIONS.SET_SELECTED_IDS, ids)
-        },
+        select: ({commit, rootGetters}, id) => setIfRunning(commit, rootGetters, id === null ? [] : [id]),
+        selectMany: ({commit, rootGetters}, ids) => setIfRunning(commit, rootGetters, ids),
         toggleSelect: ({commit, getters, rootGetters}, id) => {
-            if (!rootGetters['game/isRunning']) {
-                return
-            }
             const ids = getters.getSelectedUnits.map((u) => u.id)
-            commit(MUTATIONS.SET_SELECTED_IDS, ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id])
+            setIfRunning(commit, rootGetters, ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id])
         },
         addToSelection: ({commit, getters, rootGetters}, ids) => {
-            if (!rootGetters['game/isRunning']) {
-                return
-            }
             const selected = getters.getSelectedUnits.map((u) => u.id)
-            commit(MUTATIONS.SET_SELECTED_IDS, [...selected, ...ids.filter((id) => !selected.includes(id))])
+            setIfRunning(commit, rootGetters, [...selected, ...ids.filter((id) => !selected.includes(id))])
         },
         deselect: ({state, commit}, id) => {
             if (state.selectedIds.includes(id)) {

@@ -10,20 +10,17 @@
     <div class="game-static-object__wall game-static-object__wall--right" :style="faces.rightWall" />
     <div class="game-static-object__top" :style="faces.top" />
     <div v-for="(part, index) in parts" :key="index" :class="part.class" :style="part.style" />
-    <ProductionBar
-        v-if="production"
-        :progress="production.elapsed / production.duration"
+    <StatusBar
+        v-if="job"
+        :value="job.elapsed"
+        :max="job.duration"
+        progress
         :offset="hpBarOffset"
         :width="hpBarWidth" />
-    <ProductionBar
-        v-if="construction"
-        :progress="construction.elapsed / construction.duration"
-        :offset="hpBarOffset"
-        :width="hpBarWidth" />
-    <HpBar
-        v-if="object.hp !== undefined && maxHp !== null"
-        :hp="object.hp"
-        :max-hp="maxHp"
+    <StatusBar
+        v-if="hasHp"
+        :value="object.hp"
+        :max="maxHp"
         :group="object.group"
         :offset="hpBarOffset"
         :width="hpBarWidth" />
@@ -33,9 +30,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import HpBar from './HpBar.vue'
-import ProductionBar from './ProductionBar.vue'
+import StatusBar from './StatusBar.vue'
 import { depthZIndex, ISO_SCALE, lineStyle, worldToScreen } from '@/game/coords'
+import { objectSize } from '@/game/spatial'
 import type { BuildingType, ObjectType, Point, ProductionJob, StaticObject } from '@/game/types'
 
 const props = withDefaults(defineProps<{
@@ -56,11 +53,13 @@ const production = computed<ProductionJob | null>(() =>
 const construction = computed(() =>
   props.fogged ? null : store.getters['world/getConstructionByObject'](props.object.id))
 const isConstructing = computed(() => (props.fogged ? props.rememberedConstructing : construction.value !== null))
+const job = computed(() => production.value ?? construction.value)
 
 const emit = defineEmits<{ select: [] }>()
 const pushEmit = () => emit('select')
 
 const maxHp = computed(() => ('maxHp' in props.type ? props.type.maxHp : null))
+const hasHp = computed(() => props.object.hp !== undefined && maxHp.value !== null)
 
 const HP_BAR_PX_PER_CELL = 30
 
@@ -77,36 +76,24 @@ const hpBarOffset = computed(() => {
 
 const style = computed(() => {
   const point = worldToScreen(props.object.position)
-  return {
-    left: point.x + 'px',
-    top: point.y + 'px',
-    zIndex: depthZIndex(point),
-  }
+  return { left: point.x + 'px', top: point.y + 'px', zIndex: depthZIndex(point) }
 })
 
 const faces = computed(() => {
-  const { width, height } = props.type
+  const { width, height } = objectSize(props.object)
   const color = props.type.groundColor ?? props.type.color
   const wallHeight = props.type.wallHeight ?? 0
-  const left = worldToScreen({ x: -width / 2, y: height / 2 })
-  const front = worldToScreen({ x: width / 2, y: height / 2 })
+  const wall = (corner: Point, length: number, skew: number) => ({
+    left: corner.x + 'px',
+    top: corner.y - wallHeight + 'px',
+    width: length + 'px',
+    height: wallHeight + 'px',
+    backgroundColor: color,
+    transform: `matrix(${ISO_SCALE}, ${skew}, 0, 1, 0, 0)`,
+  })
   return {
-    leftWall: {
-      left: left.x + 'px',
-      top: left.y - wallHeight + 'px',
-      width: width + 'px',
-      height: wallHeight + 'px',
-      backgroundColor: color,
-      transform: `matrix(${ISO_SCALE}, ${ISO_SCALE / 2}, 0, 1, 0, 0)`,
-    },
-    rightWall: {
-      left: front.x + 'px',
-      top: front.y - wallHeight + 'px',
-      width: height + 'px',
-      height: wallHeight + 'px',
-      backgroundColor: color,
-      transform: `matrix(${ISO_SCALE}, ${-ISO_SCALE / 2}, 0, 1, 0, 0)`,
-    },
+    leftWall: wall(worldToScreen({ x: -width / 2, y: height / 2 }), width, ISO_SCALE / 2),
+    rightWall: wall(worldToScreen({ x: width / 2, y: height / 2 }), height, -ISO_SCALE / 2),
     top: {
       left: -width / 2 + 'px',
       top: -height / 2 - wallHeight + 'px',
@@ -325,21 +312,6 @@ const parts = computed(() => {
     background-image:
       linear-gradient($wall-shade-dark, $wall-shade-dark),
       repeating-linear-gradient(90deg, #fef3c7 0 10px, #dc2626 10px 20px);
-  }
-
-  &--bridge,
-  &--bridge-vertical {
-    .game-static-object__top {
-      background-size: 100% 100%;
-    }
-  }
-
-  &--bridge .game-static-object__top {
-    background-image: url('../../assets/bridge.svg');
-  }
-
-  &--bridge-vertical .game-static-object__top {
-    background-image: url('../../assets/bridge-vertical.svg');
   }
 }
 </style>

@@ -38,5 +38,4 @@ export const FOUR_NATIONS: Scenario = {
     makeUnit(16, 'warrior', 10, 450, 500),
   ],
   terrain: [],
-  events: [],
 }

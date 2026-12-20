@@ -40,9 +40,7 @@
           @click="() => openEditor()">
         Открыть редактор карт
       </button>
-      <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">
-        Загрузить сохранение
-      </button>
+      <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">Загрузить сохранение</button>
     </div>
 
     <template v-else>
@@ -58,15 +56,11 @@
           <option value="off">Туман: выключен</option>
         </select>
         <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" :aria-expanded="panel === 'diplomacy'"
-            @mousedown.prevent @click="togglePanel('diplomacy')">Дипломатия</button>
+            @mousedown.prevent @click="() => togglePanel('diplomacy')">Дипломатия</button>
         <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" :aria-expanded="panel === 'stats'"
-            @mousedown.prevent @click="togglePanel('stats')">Статистика</button>
-        <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => toggleSaveMenu()">
-          Сохранения
-        </button>
-        <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => togglePause()">
-          {{ paused ? 'Продолжить' : 'Пауза' }}
-        </button>
+            @mousedown.prevent @click="() => togglePanel('stats')">Статистика</button>
+        <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => toggleSaveMenu()">Сохранения</button>
+        <button v-if="!isGameOver" class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => togglePause()">{{ paused ? 'Продолжить' : 'Пауза' }}</button>
         <button class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => startScenario(scenarioId)">Перезапуск</button>
         <button class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => openMenu()">Меню</button>
       </div>
@@ -83,9 +77,7 @@
         <div v-if="winner">Победила нация: {{ winnerName }}</div>
         <div v-else>{{ modeInfo.drawText }}</div>
         <GameStats />
-        <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">
-          Сохранения
-        </button>
+        <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">Сохранения</button>
         <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Начать заново</button>
         <button class="game-controls__button" @mousedown.prevent @click="() => openMenu()">Меню</button>
       </div>
@@ -93,7 +85,7 @@
     <div v-if="saveOpen" class="game-controls__save-overlay">
       <div class="game-controls__save-box">
         <SaveMenu />
-        <button class="game-controls__button" @mousedown.prevent @click="saveOpen = false">Закрыть</button>
+        <button class="game-controls__button" @mousedown.prevent @click="() => saveOpen = false">Закрыть</button>
       </div>
     </div>
   </div>
@@ -107,7 +99,7 @@ import { ROUTES } from '@/router/index.js'
 import { allScenarios } from '@/game/scenarios'
 import GameStats from '@/components/game/GameStats.vue'
 import DiplomacyPanel from '@/components/game/DiplomacyPanel.vue'
-import SaveMenu from '@/components/SaveMenu.vue'
+import SaveMenu from '@/components/game/SaveMenu.vue'
 import { GAME_MODES, RESOURCE_NAMES, getModeInfo } from '@/game/modes'
 import type { EconomyGoal, GameMode } from '@/game/modes'
 import type { Nation, ResourceType } from '@/game/types'
@@ -119,12 +111,8 @@ const openEditor = () => router.push({ name: ROUTES.EDITOR })
 type Panel = 'stats' | 'diplomacy'
 const panel = ref<Panel | null>(null)
 const saveOpen = ref(false)
-const togglePanel = (name: Panel) => {
-  panel.value = panel.value === name ? null : name
-}
-const toggleSaveMenu = () => {
-  saveOpen.value = !saveOpen.value
-}
+const togglePanel = (name: Panel) => (panel.value = panel.value === name ? null : name)
+const toggleSaveMenu = () => (saveOpen.value = !saveOpen.value)
 const modes = GAME_MODES
 const resourceNames = RESOURCE_NAMES
 const started = computed<boolean>(() => store.getters['game/getStarted'])
@@ -140,25 +128,19 @@ const modeLabel = computed(() => mode.value === 'economy'
 const winner = computed<number | null>(() => store.getters['game/getWinner'])
 const winnerName = computed<string>(() => winner.value === null ? '' : store.getters['nations/getName'](winner.value))
 
-const togglePause = () => {
-  store.dispatch('game/togglePause')
-}
+const togglePause = () => store.dispatch('game/togglePause')
 
 const fogNations = computed<Nation[]>(() => store.getters['nations/getAll'])
 const fogValue = computed(() => store.getters['fog/isEnabled'] ? String(store.getters['fog/getViewer']) : 'off')
 const changeFog = (e: Event) => {
   const value = (e.target as HTMLSelectElement).value
-  if (value === 'off') {
-    store.dispatch('fog/setEnabled', false)
-    return
+  store.dispatch('fog/setEnabled', value !== 'off')
+  if (value !== 'off') {
+    store.dispatch('fog/setViewer', Number(value))
   }
-  store.dispatch('fog/setEnabled', true)
-  store.dispatch('fog/setViewer', Number(value))
 }
 
-const setMode = (id: GameMode) => {
-  store.dispatch('game/setMode', id)
-}
+const setMode = (id: GameMode) => store.dispatch('game/setMode', id)
 
 const changeResource = (e: Event) => {
   const resource = (e.target as HTMLSelectElement).value as ResourceType
@@ -191,13 +173,9 @@ const onKeyDown = (e: KeyboardEvent) => {
   }
 }
 
-onMounted(() => {
-  window.addEventListener('keydown', onKeyDown)
-})
+onMounted(() => window.addEventListener('keydown', onKeyDown))
 
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeyDown)
-})
+onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
 </script>
 
 <style scoped lang="scss">
@@ -232,12 +210,7 @@ onUnmounted(() => {
     }
   }
 
-  &__modes {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-  }
-
+  &__modes,
   &__goal {
     display: flex;
     justify-content: center;

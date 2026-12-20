@@ -30,6 +30,9 @@ const ROUTES_PER_TICK = 4
 
 const samePoint = (a, b) => !!a && a.x === b.x && a.y === b.y
 
+const orderedUnits = (rootGetters, actorIds) => !rootGetters['game/isRunning'] ? []
+  : actorIds.map((id) => rootGetters['world/getById'](id)).filter((unit) => unit && unit.type in UNIT_TYPES)
+
 const formationTargets = (units, point) => {
   const columns = Math.ceil(Math.sqrt(units.length))
   const rows = Math.ceil(units.length / columns)
@@ -46,12 +49,10 @@ const formationTargets = (units, point) => {
 
 export default {
   namespaced: true,
-  state () {
-    return {
-      list: [],
-      nextId: 1,
-    }
-  },
+  state: () => ({
+    list: [],
+    nextId: 1,
+  }),
   getters: {
     getActive: (state) => state.list.filter((e) => e.status === EVENT_STATUS.ACTIVE),
     getCurrent: (state) => (actorId) =>
@@ -154,25 +155,11 @@ export default {
       }
       return id
     },
-    orderMove: ({ dispatch, rootGetters }, { actorIds, point, append = false }) => {
-      if (!rootGetters['game/isRunning'] || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)) {
-        return
-      }
-      const units = actorIds.map((id) => rootGetters['world/getById'](id)).filter((unit) => unit && unit.type in UNIT_TYPES)
+    retargetMove: ({ getters, commit, dispatch, rootGetters }, { actorIds, point }) => {
+      const units = orderedUnits(rootGetters, actorIds)
       if (!units.length) {
         return
       }
-      const targets = formationTargets(units, point)
-      units.forEach((unit, index) => {
-        dispatch('create', { type: 'move', actorId: unit.id, target: targets[index], append })
-      })
-      dispatch('startPending')
-    },
-    retargetMove: ({ getters, commit, dispatch, rootGetters }, { actorIds, point }) => {
-      if (!rootGetters['game/isRunning'] || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)) {
-        return
-      }
-      const units = actorIds.map((id) => rootGetters['world/getById'](id)).filter((unit) => unit && unit.type in UNIT_TYPES)
       const targets = formationTargets(units, point)
       units.forEach((unit, index) => {
         const queue = getters.getByActor(unit.id)
@@ -186,10 +173,7 @@ export default {
       dispatch('startPending')
     },
     orderByClick: ({ dispatch, rootGetters }, { actorIds, point, append = false, objectId = null }) => {
-      if (!rootGetters['game/isRunning'] || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)) {
-        return
-      }
-      const units = actorIds.map((id) => rootGetters['world/getById'](id)).filter((unit) => unit && unit.type in UNIT_TYPES)
+      const units = orderedUnits(rootGetters, actorIds)
       if (!units.length) {
         return
       }
@@ -237,8 +221,7 @@ export default {
     },
     startPending: ({ getters, commit, dispatch, rootGetters }) => {
       const reserved = []
-      const pending = getters.getActive.filter((e) =>
-        (e.type === 'move' || e.type === 'attack' || e.type === 'mining') && !e.started)
+      const pending = getters.getActive.filter((e) => !e.started)
       for (const event of pending.slice(0, ROUTES_PER_TICK)) {
         const unit = rootGetters['world/getById'](event.actorId)
         const target = rootGetters['world/getById'](event.targetId)
@@ -249,11 +232,7 @@ export default {
           dispatch('complete', event.id)
         } else {
           commit('world/SET_UNIT_TARGET', {
-            id: event.actorId,
-            target: event.target,
-            targetId: event.targetId,
-            isAttacking: event.type === 'attack',
-            reserved,
+            id: event.actorId, target: event.target, targetId: event.targetId, isAttacking: event.type === 'attack', reserved,
           }, { root: true })
           commit(MUTATIONS.SET_STARTED, event.id)
           if (unit?.target) {
@@ -284,21 +263,13 @@ export default {
               commit('world/STOP_UNIT', unit.id, { root: true })
             }
             const stats = UNIT_TYPES[unit.type]
-            commit('world/APPLY_DAMAGE', {
-              targetId: target.id,
-              damage: stats.strength * stats.attackSpeed * secondsPassed,
-            }, { root: true })
+            commit('world/APPLY_DAMAGE', { targetId: target.id, damage: stats.strength * stats.attackSpeed * secondsPassed }, { root: true })
             commit('stats/NOTE_HIT', { targetId: target.id, group: unit.group }, { root: true })
           } else {
             const goal = event.target
             if (!goal || Math.hypot(target.position.x - goal.x, target.position.y - goal.y) > ATTACK_RANGE) {
               commit(MUTATIONS.SET_EVENT_TARGET, { id: event.id, target: { ...target.position } })
-              commit('world/SET_UNIT_TARGET', {
-                id: unit.id,
-                target: { ...target.position },
-                targetId: target.id,
-                isAttacking: true,
-              }, { root: true })
+              commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...target.position }, targetId: target.id, isAttacking: true }, { root: true })
             }
           }
         }
@@ -372,11 +343,7 @@ export default {
         commit(MUTATIONS.SET_STATUS, { id: event.nextId, status: EVENT_STATUS.ACTIVE })
       }
     },
-    cancelActor: ({ commit }, actorId) => {
-      commit(MUTATIONS.REMOVE_BY_ACTOR, actorId)
-    },
-    clear: ({ commit }) => {
-      commit(MUTATIONS.CLEAR)
-    },
+    cancelActor: ({ commit }, actorId) => commit(MUTATIONS.REMOVE_BY_ACTOR, actorId),
+    clear: ({ commit }) => commit(MUTATIONS.CLEAR),
   },
 }

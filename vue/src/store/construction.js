@@ -18,7 +18,9 @@ export default {
     getType: (state) => state.typeId ? getBuildingType(state.typeId) : null,
     getPlacement: (state, getters, rootState, rootGetters) => {
       if (!state.typeId || !state.cursor || !rootGetters['game/isRunning'] || rootState.game.paused ||
-          state.viewport.width <= 0 || state.viewport.height <= 0) return null
+          state.viewport.width <= 0 || state.viewport.height <= 0) {
+        return null
+      }
       const point = screenToWorld({
         x: state.cursor.x - state.viewport.width / 2 + rootState.camera.x,
         y: state.cursor.y - state.viewport.height / 2 + rootState.camera.y,

@@ -1,10 +1,10 @@
-import { isBlocked, isSegmentFreeStatic, isSweepBlockersFree } from './obstacles'
+import { dynamicBlockers, isBlocked, isSegmentFreeStatic, isSweepBlockersFree } from './obstacles'
 import type { NavigationOptions } from './obstacles'
 import {
   cellToPoint, cellX, cellY, componentAt, nearestReachableCell, navigationGrid, pointToCell,
   withDynamicBlockers,
 } from './navigation'
-import { COLLISION_EPSILON, findNearestFreePosition, SEARCH_STEP, squareFootprint, unitFootprint } from './spatial'
+import { COLLISION_EPSILON, findNearestFreePosition, SEARCH_STEP, squareFootprint } from './spatial'
 import type { Point, StaticObject } from './types'
 
 const STEP = SEARCH_STEP
@@ -26,39 +26,36 @@ class PathQueue {
 
   get length() { return this.items.length }
 
-  push(item: PathNode) {
+  push = (item: PathNode) => {
     let index = this.items.length
     this.items.push(item)
-    while (index > 0) {
+    while (index > 0 && this.items[Math.floor((index - 1) / 2)].priority > item.priority) {
       const parent = Math.floor((index - 1) / 2)
-      if (this.items[parent].priority <= item.priority) {
-        break
-      }
       this.items[index] = this.items[parent]
       index = parent
     }
     this.items[index] = item
   }
 
-  pop() {
+  pop = () => {
     const first = this.items[0]
     const last = this.items.pop()!
     if (this.items.length) {
       let index = 0
-      while (index * 2 + 1 < this.items.length) {
-        let child = index * 2 + 1
-        if (child + 1 < this.items.length && this.items[child + 1].priority < this.items[child].priority) {
-          child++
-        }
-        if (last.priority <= this.items[child].priority) {
-          break
-        }
+      let child = this.smallerChild(index)
+      while (child < this.items.length && this.items[child].priority < last.priority) {
         this.items[index] = this.items[child]
         index = child
+        child = this.smallerChild(index)
       }
       this.items[index] = last
     }
     return first
+  }
+
+  private smallerChild = (index: number) => {
+    const child = index * 2 + 1
+    return child + 1 < this.items.length && this.items[child + 1].priority < this.items[child].priority ? child + 1 : child
   }
 }
 
@@ -70,10 +67,7 @@ const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => 
   const last = points.length - 1
   let anchor = from
   let index = 0
-  while (index < last) {
-    if (free(anchor, points[last])) {
-      break
-    }
+  while (index < last && !free(anchor, points[last])) {
     let lo = index
     let hi = last
     while (hi - lo > 1) {
@@ -81,7 +75,9 @@ const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => 
       if (free(anchor, points[mid])) {
         lo = mid
       }
-      else hi = mid
+      else {
+        hi = mid
+      }
     }
     result.push(points[lo])
     anchor = points[lo]
@@ -94,10 +90,7 @@ const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => 
 export const findPath = (
     from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: PathOptions = {},
 ): Point[] => {
-  const blockers = [
-    ...(options.units ?? []).filter((unit) => unit.id !== options.ignoreId).map(unitFootprint),
-    ...(options.reserved ?? []),
-  ]
+  const blockers = dynamicBlockers(options)
   const grid = withDynamicBlockers(navigationGrid(objects, margin, options.terrain, options.terrainMap), blockers, margin)
   const { blocked, hidden, near, edge, cols, rows } = grid
 
@@ -164,7 +157,7 @@ export const findPath = (
   let best = -1
   let bestDistance = distance(from, goal)
   let reached = false
-  while (open.length) {
+  while (open.length && !reached) {
     const entry = open.pop()
     const cell = entry.cell
     if (!closed[cell] && entry.cost === cost[cell]) {
@@ -184,7 +177,6 @@ export const findPath = (
         if (free(cellPt, goal)) {
           best = cell
           reached = true
-          break
         }
       }
       for (let dy = -1; dy <= 1; dy++) {
