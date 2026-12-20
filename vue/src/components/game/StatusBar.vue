@@ -7,6 +7,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
+import { px } from '@/game/coords'
 
 const props = withDefaults(defineProps<{
   value: number
@@ -15,15 +16,15 @@ const props = withDefaults(defineProps<{
   progress?: boolean
   offset?: number
   width?: number
-}>(), { group: undefined, progress: false, offset: 0, width: 36 })
+}>(), { offset: 0, width: 36 })
 
 const store = useStore()
 const ratio = computed(() => Math.max(0, Math.min(1, props.value / props.max)))
 const hpColor = computed(() => (ratio.value > 0.6 ? '#22c55e' : ratio.value > 0.3 ? '#eab308' : '#ef4444'))
 
 const barStyle = computed(() => ({
-  top: -props.offset - (props.progress ? 28 : 14) + 'px',
-  width: props.width + 'px',
+  top: px(-props.offset - (props.progress ? 28 : 14)),
+  width: px(props.width),
   borderColor: props.group === undefined ? undefined : store.getters['nations/getColor'](props.group),
 }))
 

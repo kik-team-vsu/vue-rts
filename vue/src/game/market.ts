@@ -1,9 +1,10 @@
 import { OBJECT_TYPES } from './config'
 import type { ResourceType, StaticObject } from './types'
 
-export const MARKET_FEE = 0.2
+const MARKET_FEE = 0.2
+export const MARKET_FEE_PERCENT = Math.round(MARKET_FEE * 100)
 
-export const RESOURCE_VALUE: Record<ResourceType, number> = {
+const RESOURCE_VALUE: Record<ResourceType, number> = {
   wood: 1,
   stone: 1.5,
   ore: 2,
@@ -14,16 +15,10 @@ export const MARKET_RESOURCES = Object.keys(RESOURCE_VALUE) as ResourceType[]
 
 export const MARKET_LOTS = [10, 25, 50]
 
-export interface ExchangeQuote {
-  give: number
-  receive: number
-  fee: number
-}
-
 export const isResourceType = (value: unknown): value is ResourceType =>
   typeof value === 'string' && Object.hasOwn(RESOURCE_VALUE, value)
 
-export const exchangeQuote = (from: ResourceType, to: ResourceType, amount: number): ExchangeQuote => {
+export const exchangeQuote = (from: ResourceType, to: ResourceType, amount: number) => {
   if (from === to || !Number.isInteger(amount) || amount <= 0) {
     return { give: amount, receive: 0, fee: 0 }
   }

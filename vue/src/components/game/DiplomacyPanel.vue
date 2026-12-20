@@ -98,12 +98,8 @@ const negotiate = async (nation: Nation) => {
   &__field,
   &__button {
     max-width: 100%;
-    padding: 6px 10px;
-    border: 1px solid #ffffff60;
-    border-radius: $button-radius;
-    background: $panel-background;
-    color: $panel-text-color;
-    cursor: pointer;
+
+    @include button($panel-background, 6px 10px, $border: 1px solid #ffffff60);
   }
 
   &__option {

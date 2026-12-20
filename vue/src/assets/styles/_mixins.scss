@@ -23,13 +23,28 @@
   @include outlined($block);
 }
 
-@mixin wall($dark: false) {
+@mixin shade($color) {
+  background-image: linear-gradient($color, $color);
+}
+
+@mixin wall($color: $wall-shade) {
   transform-origin: 0 0;
 
-  @if $dark {
-    background-image: linear-gradient($wall-shade-dark, $wall-shade-dark);
-  } @else {
-    background-image: linear-gradient($wall-shade, $wall-shade);
+  @include shade($color);
+}
+
+@mixin button($background, $padding: 6px 12px, $hover: null, $border: 0) {
+  padding: $padding;
+  border: $border;
+  border-radius: $button-radius;
+  background: $background;
+  color: $panel-text-color;
+  cursor: pointer;
+
+  @if $hover {
+    &:hover {
+      background: $hover;
+    }
   }
 }
 

@@ -5,7 +5,7 @@
       <div>ID: {{ selected.id }}</div>
       <div>Координаты: {{ coordinates }}</div>
       <div>{{ groupName }}</div>
-      <template v-if="unit && unitType">
+      <template v-if="unitType">
         <div>Жизни: {{ unit.hp }} / {{ unitType.maxHp }}</div>
         <div>Сила: {{ unitType.strength }}</div>
         <div>Скорость атаки: {{ unitType.attackSpeed }}</div>
@@ -22,8 +22,8 @@
         <div>Жизни: {{ selected.hp }} / {{ buildingType.maxHp }}</div>
         <div>Размер: {{ buildingType.size }}×{{ buildingType.size }}</div>
         <div>Обзор: {{ vision }}</div>
-        <div v-if="buildingType.market">Обмен ресурсов, комиссия {{ marketFee }}%</div>
-        <template v-if="buildingType.storage || buildingType.market">
+        <div v-if="buildingType.market">Обмен ресурсов, комиссия {{ MARKET_FEE_PERCENT }}%</div>
+        <template v-if="hasStock">
           <div>Запас нации:</div>
           <div v-for="(name, resource) in RESOURCE_NAMES" :key="resource">{{ name }}: {{ stock[resource] }}</div>
         </template>
@@ -60,9 +60,20 @@ import { useStore } from 'vuex'
 import { OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import { directionName } from '@/game/coords'
 import { visionOf } from '@/game/fog'
-import { MARKET_FEE } from '@/game/market'
+import { MARKET_FEE_PERCENT } from '@/game/market'
 import { RESOURCE_NAMES } from '@/game/modes'
 import type { GameEvent, StaticObject, Unit } from '@/game/types'
+
+const TERRAIN_NAMES = {
+  land: 'суша',
+  water: 'вода',
+  both: 'суша и вода',
+}
+
+const WEAPON_NAMES = {
+  axe: 'Топор',
+  bow: 'Лук',
+}
 
 const store = useStore()
 const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
@@ -73,48 +84,27 @@ const unitType = computed(() => (unit.value ? UNIT_TYPES[unit.value.type] : null
 const objectType = computed(() => (!unit.value && selected.value ? OBJECT_TYPES[selected.value.type] : null))
 const buildingType = computed(() => (objectType.value && 'maxHp' in objectType.value ? objectType.value : null))
 const depositType = computed(() => (objectType.value?.resource ? objectType.value : null))
-const typeName = computed(() => unitType.value?.name ?? objectType.value?.name ?? '')
-const unitDirection = computed(() => (unit.value ? directionName(unit.value.facing ?? Math.PI / 4) : undefined))
-const coordinates = computed(() => (selected.value ? `${Math.round(selected.value.position.x)}, ${Math.round(selected.value.position.y)}` : ''))
-
 const depositResource = computed(() => depositType.value?.resource ?? null)
-
-const unitCapacity = computed(() => unitType.value?.carryCapacity)
-
-const unitCargo = computed(() => (unit.value?.cargo && unit.value.cargoType
-  ? `${RESOURCE_NAMES[unit.value.cargoType]} ${unit.value.cargo} / ${unitCapacity.value}` : undefined))
-
-const stock = computed(() => {
-  const group = selected.value?.group
-  return (buildingType.value?.storage || buildingType.value?.market) && group
-    ? store.getters['world/getResources'](group)
-    : {}
-})
-
-const marketFee = Math.round(MARKET_FEE * 100)
+const typeName = computed(() => unitType.value?.name ?? objectType.value?.name ?? '')
+const coordinates = computed(() =>
+  (selected.value ? `${Math.round(selected.value.position.x)}, ${Math.round(selected.value.position.y)}` : ''))
+const groupName = computed(() => (selected.value ? store.getters['nations/getName'](selected.value.group) : 'Нейтральный'))
 const vision = computed(() => (selected.value ? visionOf(selected.value) : 0))
 
-const groupName = computed(() => (selected.value ? store.getters['nations/getName'](selected.value.group) : 'Нейтральный'))
-
+const unitDirection = computed(() => (unit.value ? directionName(unit.value.facing ?? Math.PI / 4) : undefined))
 const unitSpeed = computed(() => unitType.value?.speedPxPerSecond)
-
-const TERRAIN_NAMES = {
-  land: 'суша',
-  water: 'вода',
-  both: 'суша и вода',
-}
-
+const unitCapacity = computed(() => unitType.value?.carryCapacity)
+const unitCargo = computed(() => (unit.value?.cargo && unit.value.cargoType
+  ? `${RESOURCE_NAMES[unit.value.cargoType]} ${unit.value.cargo} / ${unitCapacity.value}` : undefined))
 const unitTerrain = computed(() => (unitType.value ? TERRAIN_NAMES[unitType.value.terrain ?? 'both'] : undefined))
-
-const WEAPON_NAMES = {
-  axe: 'Топор',
-  bow: 'Лук',
-}
-
 const unitWeapon = computed(() => (unitType.value?.weapon ? WEAPON_NAMES[unitType.value.weapon] : undefined))
 
-const currentEvent = computed<GameEvent | null>(() => (unit.value ? store.getters['events/getCurrent'](unit.value.id) : null))
+const hasStock = computed(() => !!(buildingType.value?.storage || buildingType.value?.market))
+const stock = computed(() => (hasStock.value && selected.value?.group
+  ? store.getters['world/getResources'](selected.value.group)
+  : {}))
 
+const currentEvent = computed<GameEvent | null>(() => (unit.value ? store.getters['events/getCurrent'](unit.value.id) : null))
 const queuedCount = computed(() => (unit.value ? store.getters['events/getByActor'](unit.value.id).length - 1 : 0))
 
 const unitAction = computed(() => {

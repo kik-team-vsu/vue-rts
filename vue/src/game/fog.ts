@@ -1,17 +1,19 @@
 import { MAP, OBJECT_TYPES, UNIT_TYPES } from './config'
+import { someCellUnder } from './spatial'
 import type { Footprint } from './spatial'
 import type { DisplayObject, Point, StaticObject, Unit } from './types'
 
 export const FOG_COLS = MAP.width / MAP.cell
 export const FOG_ROWS = MAP.height / MAP.cell
+const FOG_GRID = { cols: FOG_COLS, rows: FOG_ROWS, width: MAP.width, height: MAP.height }
 
-export const FOG_EXPLORED = 1
-export const FOG_VISIBLE = 2
+const FOG_EXPLORED = 1
+const FOG_VISIBLE = 2
 
-export type FogGrid = Uint8Array
+type FogGrid = Uint8Array
 
-export const DEFAULT_UNIT_VISION = 4 * MAP.cell
-export const DEFAULT_BUILDING_VISION = 4 * MAP.cell
+const DEFAULT_UNIT_VISION = 4 * MAP.cell
+const DEFAULT_BUILDING_VISION = 4 * MAP.cell
 
 export const createFogGrid = (): FogGrid => new Uint8Array(FOG_COLS * FOG_ROWS)
 
@@ -26,13 +28,13 @@ export const visionOf = (item: StaticObject | Unit): number => {
   return type ? type.vision ?? DEFAULT_BUILDING_VISION : 0
 }
 
-export const clearVisible = (grid: FogGrid): void => {
+const clearVisible = (grid: FogGrid): void => {
   for (let i = 0; i < grid.length; i++) {
     grid[i] &= ~FOG_VISIBLE
   }
 }
 
-export const revealCircle = (grid: FogGrid, center: Point, radius: number): void => {
+const revealCircle = (grid: FogGrid, center: Point, radius: number): void => {
   if (radius <= 0) {
     return
   }
@@ -61,35 +63,13 @@ export const updateFogGrid = (grid: FogGrid, sources: readonly (StaticObject | U
   }
 }
 
-const cellRange = (area: Footprint) => {
-  const minCol = Math.max(0, Math.floor((area.position.x - area.halfWidth + MAP.width / 2) / MAP.cell))
-  const maxCol = Math.min(FOG_COLS - 1, Math.ceil((area.position.x + area.halfWidth + MAP.width / 2) / MAP.cell) - 1)
-  const minRow = Math.max(0, Math.floor((area.position.y - area.halfHeight + MAP.height / 2) / MAP.cell))
-  const maxRow = Math.min(FOG_ROWS - 1, Math.ceil((area.position.y + area.halfHeight + MAP.height / 2) / MAP.cell) - 1)
-  return minCol > maxCol || minRow > maxRow ? null : { minCol, maxCol, minRow, maxRow }
-}
-
-const someCell = (grid: FogGrid, area: Footprint, test: (cell: number) => boolean): boolean => {
-  const range = cellRange(area)
-  if (!range) {
-    return false
-  }
-  for (let row = range.minRow; row <= range.maxRow; row++) {
-    for (let col = range.minCol; col <= range.maxCol; col++) {
-      if (test(grid[row * FOG_COLS + col])) {
-        return true
-      }
-    }
-  }
-  return false
-}
-
-export const isAreaVisible = (grid: FogGrid, area: Footprint): boolean => someCell(grid, area, (cell) => !!(cell & FOG_VISIBLE))
+export const isAreaVisible = (grid: FogGrid, area: Footprint): boolean =>
+  someCellUnder(area, FOG_GRID, (index) => !!(grid[index] & FOG_VISIBLE))
 
 export const isAreaExplored = (grid: FogGrid, area: Footprint): boolean =>
-  !!cellRange(area) && !someCell(grid, area, (cell) => !(cell & FOG_EXPLORED))
+  someCellUnder(area, FOG_GRID, () => true) && !someCellUnder(area, FOG_GRID, (index) => !(grid[index] & FOG_EXPLORED))
 
-export const snapshotObject = (object: StaticObject, constructing: boolean, previous?: DisplayObject): DisplayObject => {
+const snapshotObject = (object: StaticObject, constructing: boolean, previous?: DisplayObject): DisplayObject => {
   if (previous && previous.hp === object.hp && previous.amount === object.amount &&
     previous.constructing === constructing && previous.group === object.group && previous.type === object.type) {
     return previous
@@ -126,9 +106,7 @@ export const paintFogImage = (grid: FogGrid | null, pixels: Uint8ClampedArray): 
   for (let i = 0; i < FOG_COLS * FOG_ROWS; i++) {
     const flags = grid ? grid[i] : 0
     const offset = i * 4
-    pixels[offset] = FOG_RGB[0]
-    pixels[offset + 1] = FOG_RGB[1]
-    pixels[offset + 2] = FOG_RGB[2]
+    pixels.set(FOG_RGB, offset)
     pixels[offset + 3] = flags & FOG_VISIBLE ? 0 : flags & FOG_EXPLORED ? ALPHA_EXPLORED : ALPHA_HIDDEN
   }
 }

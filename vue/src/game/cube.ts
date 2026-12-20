@@ -1,74 +1,38 @@
-import { worldToScreen } from './coords'
+import { boxStyle, worldToScreen } from './coords'
 
-export type CubeSide = 'front' | 'right' | 'back' | 'left'
+const SIDES = ['front', 'right', 'back', 'left'] as const
 
-export interface CubeFace {
-    side: CubeSide
-    style: Record<string, string>
-}
+export const buildIsoCube = (size: number, height: number, zBottom: number, angle: number, color: string) => {
+  const half = size / 2
+  const fx = Math.cos(angle)
+  const fy = Math.sin(angle)
+  const rx = -fy
+  const ry = fx
+  const corner = (forward: number, right: number) => worldToScreen({
+    x: half * forward * fx + half * right * rx,
+    y: half * forward * fy + half * right * ry,
+  })
+  const corners = [corner(1, -1), corner(1, 1), corner(-1, 1), corner(-1, -1)]
+  const normals = [fx + fy, rx + ry, -fx - fy, -rx - ry]
 
-export interface IsoCubeGeometry {
-    walls: CubeFace[]
-    topStyle: Record<string, string>
-}
-
-export const buildIsoCube = (
-    size: number,
-    height: number,
-    zBottom: number,
-    angle: number,
-    color: string,
-): IsoCubeGeometry => {
-    const half = size / 2
-    const fx = Math.cos(angle)
-    const fy = Math.sin(angle)
-    const rx = -fy
-    const ry = fx
-
-    const fl = worldToScreen({ x: half * fx - half * rx, y: half * fy - half * ry })
-    const fr = worldToScreen({ x: half * fx + half * rx, y: half * fy + half * ry })
-    const br = worldToScreen({ x: -half * fx + half * rx, y: -half * fy + half * ry })
-    const bl = worldToScreen({ x: -half * fx - half * rx, y: -half * fy - half * ry })
-
-    const edges: {
-        side: CubeSide
-        from: { x: number; y: number }
-        to: { x: number; y: number }
-        normal: { x: number; y: number }
-    }[] = [
-        { side: 'front', from: fl, to: fr, normal: { x: fx, y: fy } },
-        { side: 'right', from: fr, to: br, normal: { x: rx, y: ry } },
-        { side: 'back', from: br, to: bl, normal: { x: -fx, y: -fy } },
-        { side: 'left', from: bl, to: fl, normal: { x: -rx, y: -ry } },
-    ]
-
-    const walls: CubeFace[] = []
-    for (const edge of edges) {
-        if (edge.normal.x + edge.normal.y > 0.01) {
-            const dx = edge.from.x - edge.to.x
-            const dy = edge.from.y - edge.to.y
-            walls.push({
-                side: edge.side,
-                style: {
-                    left: edge.to.x + 'px',
-                    top: edge.to.y - zBottom - height + 'px',
-                    width: size + 'px',
-                    height: height + 'px',
-                    backgroundColor: color,
-                    transform: `matrix(${dx / size}, ${dy / size}, 0, 1, 0, 0)`,
-                },
-            })
-        }
-    }
-
-    const topStyle = {
-        left: -half + 'px',
-        top: -half - zBottom - height + 'px',
-        width: size + 'px',
-        height: size + 'px',
+  const walls = SIDES.flatMap((side, index) => {
+    const from = corners[index]
+    const to = corners[(index + 1) % SIDES.length]
+    return normals[index] > 0.01 ? [{
+      side,
+      style: {
+        ...boxStyle(to.x, to.y - zBottom - height, size, height),
         backgroundColor: color,
-        transform: `scaleY(0.5) rotate(45deg) rotate(${angle}rad)`,
-    }
+        transform: `matrix(${(from.x - to.x) / size}, ${(from.y - to.y) / size}, 0, 1, 0, 0)`,
+      },
+    }] : []
+  })
 
-    return { walls, topStyle }
+  const topStyle = {
+    ...boxStyle(-half, -half - zBottom - height, size, size),
+    backgroundColor: color,
+    transform: `scaleY(0.5) rotate(45deg) rotate(${angle}rad)`,
+  }
+
+  return { walls, topStyle }
 }

@@ -4,19 +4,19 @@
       <h2 class="editor-page__title">Редактор карты N × N</h2>
       <label class="editor-page__field">
         Название сценария
-        <input class="editor-page__input" v-model.trim="name" type="text" maxlength="40" placeholder="Моя карта">
+        <input v-model.trim="name" class="editor-page__input" type="text" maxlength="40" placeholder="Моя карта">
       </label>
       <label class="editor-page__field">
         Размер карты (N × N, до 60): <b>{{ size }} × {{ size }}</b>
-        <input class="editor-page__input" v-model.number="size" type="number" min="10" max="60" step="2">
+        <input v-model.number="size" class="editor-page__input" type="number" min="10" max="60" step="2">
       </label>
       <div class="editor-page__row">
         <button class="editor-page__button editor-page__button--ok" @click="() => newMap()">Создать</button>
         <button class="editor-page__button" @click="() => goHome()">На главную</button>
       </div>
-      <div v-if="savedList.length" class="editor-page__saved">
-        <div v-for="s in savedList" :key="s.id" class="editor-page__saved-item">
-          <span>{{ s.name }} ({{ s.size ?? 60 }}×{{ s.size ?? 60 }})</span>
+      <div v-if="customScenarios.length" class="editor-page__saved">
+        <div v-for="s in customScenarios" :key="s.id" class="editor-page__saved-item">
+          <span>{{ s.name }} ({{ sizeOf(s) }}×{{ sizeOf(s) }})</span>
           <div class="editor-page__row">
             <button class="editor-page__button" @click="() => editSaved(s)">Изм.</button>
             <button class="editor-page__button editor-page__button--ok" @click="() => play(s)">Играть</button>
@@ -30,31 +30,22 @@
       <div
           ref="viewport"
           class="editor-page__canvas"
-          @mousedown.left="(e) => onMouseDown(e)"
-          @mousemove="(e) => onMouseMove(e)"
+          @mousedown.left="(event) => onMouseDown(event)"
+          @mousemove="(event) => onMouseMove(event)"
           @mouseup="() => { painting = false }"
           @mouseleave="() => { painting = false }"
-          @mousedown.middle.prevent="(e) => startDrag(e)"
-          @contextmenu.prevent="(e) => onRightClick(e)">
+          @mousedown.middle.prevent="(event) => startDrag(event)"
+          @contextmenu.prevent="(event) => onRightClick(event)">
         <div class="editor-page__world" :style="worldStyle">
           <GameGround :terrain-map="terrainMap" />
-          <div class="editor-page__layer editor-page__layer--objects">
+          <div v-for="layer in layers" :key="layer.name" class="editor-page__layer" :class="layer.modifier">
             <GameStaticObject
-                v-for="o in regularObjects"
+                v-for="o in layer.objects"
                 :key="o.id"
                 :object="o"
                 :type="OBJECT_TYPES[o.type]"
                 :selected="selectedId === o.id"
                 @select="() => onSelect(o.id)" />
-          </div>
-          <div class="editor-page__layer editor-page__layer--bridges">
-            <GameStaticObject
-                v-for="b in bridgeObjects"
-                :key="b.id"
-                :object="b"
-                :type="OBJECT_TYPES[b.type]"
-                :selected="selectedId === b.id"
-                @select="() => onSelect(b.id)" />
           </div>
           <GameUnit
               v-for="u in units"
@@ -83,17 +74,19 @@
           <button
               v-for="t in TABS"
               :key="t.id"
-              :class="['editor-page__button', { 'editor-page__button--active': tab === t.id }]"
+              class="editor-page__button"
+              :class="{ 'editor-page__button--active': tab === t.id }"
               @click="() => { tab = t.id }">
             {{ t.label }}
           </button>
         </div>
 
-        <div v-if="tab === 'building' || tab === 'unit'" class="editor-page__col">
+        <div v-if="showsGroups" class="editor-page__col">
           <button
               v-for="g in GROUPS"
               :key="g.id"
-              :class="['editor-page__button editor-page__button--group', { 'editor-page__button--active': group === g.id }]"
+              class="editor-page__button editor-page__button--group"
+              :class="{ 'editor-page__button--active': group === g.id }"
               :style="{ borderLeftColor: g.color }"
               @click="() => { group = g.id }">
             Нация {{ g.id }}
@@ -104,7 +97,8 @@
           <button
               v-for="b in BRUSHES"
               :key="b.id"
-              :class="['editor-page__button', { 'editor-page__button--active': brush === b.id }]"
+              class="editor-page__button"
+              :class="{ 'editor-page__button--active': brush === b.id }"
               @click="() => { brush = b.id }">
             {{ b.label }}
           </button>
@@ -115,7 +109,8 @@
             <button
                 v-for="[id, t] in buildings"
                 :key="id"
-                :class="['editor-page__button', { 'editor-page__button--active': buildingId === id }]"
+                class="editor-page__button"
+                :class="{ 'editor-page__button--active': buildingId === id }"
                 @click="() => { buildingId = id }">
               {{ t.name }}
             </button>
@@ -123,7 +118,7 @@
           <template v-if="buildingId === 'bridge'">
             <label class="editor-page__field">
               Длина моста, клеток
-              <input class="editor-page__input" v-model.number="bridgeLength" type="number" min="2" max="20">
+              <input v-model.number="bridgeLength" class="editor-page__input" type="number" min="2" max="20">
             </label>
             <button class="editor-page__button" @click="() => bridgeVertical = !bridgeVertical">
               Направление: {{ bridgeDirection }}
@@ -136,14 +131,15 @@
             <button
                 v-for="[id, t] in depositTypes"
                 :key="id"
-                :class="['editor-page__button', { 'editor-page__button--active': depositId === id }]"
+                class="editor-page__button"
+                :class="{ 'editor-page__button--active': depositId === id }"
                 @click="() => pickDeposit(id)">
               {{ t.name }}
             </button>
           </div>
           <label class="editor-page__field">
             Запас ресурса
-            <input class="editor-page__input" v-model.number="depositAmount" type="number" min="10" max="5000" step="10">
+            <input v-model.number="depositAmount" class="editor-page__input" type="number" min="10" max="5000" step="10">
           </label>
         </div>
 
@@ -152,14 +148,15 @@
             <button
                 v-for="[id, t] in unitTypes"
                 :key="id"
-                :class="['editor-page__button', { 'editor-page__button--active': unitId === id }]"
+                class="editor-page__button"
+                :class="{ 'editor-page__button--active': unitId === id }"
                 @click="() => { unitId = id }">
               {{ t.name }}
             </button>
           </div>
           <label class="editor-page__field">
             Направление
-            <select class="editor-page__input" v-model.number="dirIndex">
+            <select v-model.number="dirIndex" class="editor-page__input">
               <option v-for="d in DIRS" :key="d.i" :value="d.i">{{ d.label }}</option>
             </select>
           </label>
@@ -174,7 +171,7 @@
             <div class="editor-page__grid">
               <label v-for="(label, key) in RESOURCE_NAMES" :key="key" class="editor-page__field">
                 {{ label }}
-                <input class="editor-page__input" v-model.number="resources[g.id][key]" type="number" min="0" max="9999">
+                <input v-model.number="resources[g.id][key]" class="editor-page__input" type="number" min="0" max="9999">
               </label>
             </div>
           </div>
@@ -185,20 +182,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useStore } from 'vuex'
 import { useRouter } from 'vue-router'
-import { ROUTES } from '@/router/index.js'
 import GameGround from '@/components/game/GameGround.vue'
 import GameStaticObject from '@/components/game/GameStaticObject.vue'
 import GameUnit from '@/components/game/GameUnit.vue'
+import { useWindowEvent } from '@/composables/useWindowEvent'
 import { GROUP_PALETTE, MAP, OBJECT_TYPES, START_RESOURCES, UNIT_TYPES } from '@/game/config'
-import { DIRECTION_STEP, directionName, screenToWorld } from '@/game/coords'
+import { DIRECTION_STEP, clientToView, directionName, viewToWorld } from '@/game/coords'
 import { RESOURCE_NAMES } from '@/game/modes'
+import { clonePlain, customScenarios, deleteCustomScenario, saveCustomScenario } from '@/game/scenarios/custom'
+import { isAreaFree, isInsideFootprint, isPassable, objectSize, staticFootprint, unitFootprint } from '@/game/spatial'
+import type { Footprint } from '@/game/spatial'
 import { bridgesOf, buildTerrainMap, isFootprintTerrainPassable } from '@/game/terrain'
-import { isAreaFree, isInsideFootprint, objectSize, staticFootprint, unitFootprint } from '@/game/spatial'
-import { customScenarios, deleteCustomScenario, saveCustomScenario } from '@/game/scenarios/custom'
-import type { Point, ResourceType, Scenario, StaticObject, TerrainZone, TerrainZoneType, Unit } from '@/game/types'
+import type { Point, ResourceType, Scenario, StaticObject, TerrainType, TerrainZone, TerrainZoneType, Unit } from '@/game/types'
+import { ROUTES } from '@/router/index.js'
 
 type Tab = 'terrain' | 'building' | 'resource' | 'unit' | 'erase'
 type Brush = 'land' | TerrainZoneType
@@ -219,11 +218,9 @@ const DIRS = Array.from({ length: 8 }, (_, i) => ({ i, label: directionName(i * 
 const buildings = Object.entries(OBJECT_TYPES).filter(([, t]) => !t.resource)
 const depositTypes = Object.entries(OBJECT_TYPES).filter(([, t]) => t.resource)
 const unitTypes = Object.entries(UNIT_TYPES)
-const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 
 const store = useStore()
 const router = useRouter()
-const savedList = customScenarios
 
 const ready = ref(false)
 const scenarioId = ref('')
@@ -236,7 +233,7 @@ const objects = ref<StaticObject[]>([])
 const units = ref<Unit[]>([])
 const selectedId = ref<number | null>(null)
 const resources = reactive<Record<number, Record<ResourceType, number>>>(
-    Object.fromEntries(GROUPS.map((g) => [g.id, { ...START_RESOURCES }])),
+  Object.fromEntries(GROUPS.map((g) => [g.id, { ...START_RESOURCES }])),
 )
 let nextId = 1
 
@@ -246,22 +243,27 @@ const group = ref(1)
 const buildingId = ref('castle')
 const bridgeLength = ref(7)
 const bridgeVertical = ref(false)
-const bridgeDirection = computed(() => (bridgeVertical.value ? 'вертикальный' : 'горизонтальный'))
 const depositId = ref('forest')
 const depositAmount = ref(OBJECT_TYPES.forest.resourceAmount ?? 150)
 const unitId = ref('worker')
 const dirIndex = ref(1)
 
-const terrainMap = computed(() => buildTerrainMap(terrain.value, size.value, size.value))
-const regularObjects = computed(() => objects.value.filter((o) => !OBJECT_TYPES[o.type]?.passable))
-const bridgeObjects = computed(() => objects.value.filter((o) => OBJECT_TYPES[o.type]?.passable))
-
 const viewport = ref<HTMLElement | null>(null)
 const cam = reactive<Point>({ x: 0, y: 0 })
-const worldStyle = computed(() => ({ transform: `translate(${-cam.x}px, ${-cam.y}px)` }))
 let dragging = false
 let lastMouse: Point = { x: 0, y: 0 }
 let painting = false
+
+const showsGroups = computed(() => tab.value === 'building' || tab.value === 'unit')
+const bridgeDirection = computed(() => (bridgeVertical.value ? 'вертикальный' : 'горизонтальный'))
+const terrainMap = computed(() => buildTerrainMap(terrain.value, size.value, size.value))
+const layers = computed(() => [
+  { name: 'objects', modifier: 'editor-page__layer--objects', objects: objects.value.filter((o) => !isPassable(o)) },
+  { name: 'bridges', modifier: 'editor-page__layer--bridges', objects: objects.value.filter(isPassable) },
+])
+const worldStyle = computed(() => ({ transform: `translate(${-cam.x}px, ${-cam.y}px)` }))
+
+const sizeOf = (scenario: Scenario) => scenario.size ?? 60
 
 const pickDeposit = (id: string) => {
   depositId.value = id
@@ -271,12 +273,14 @@ const pickDeposit = (id: string) => {
 const editSaved = (s: Scenario) => {
   scenarioId.value = s.id
   name.value = s.name
-  size.value = s.size ?? 60
-  terrain.value = clone(s.terrain)
-  objects.value = clone(s.objects)
-  units.value = clone(s.units)
+  size.value = sizeOf(s)
+  terrain.value = clonePlain(s.terrain)
+  objects.value = clonePlain(s.objects)
+  units.value = clonePlain(s.units)
   nextId = Math.max(0, ...objects.value.map((o) => o.id), ...units.value.map((u) => u.id)) + 1
-  GROUPS.forEach((g) => { resources[g.id] = { ...START_RESOURCES, ...s.resources?.[g.id] } })
+  for (const g of GROUPS) {
+    resources[g.id] = { ...START_RESOURCES, ...s.resources?.[g.id] }
+  }
   cam.x = cam.y = 0
   hint.value = ''
   ready.value = true
@@ -289,21 +293,15 @@ const newMap = () => {
 
 const toWorld = (e: MouseEvent): Point | null => {
   const rect = viewport.value?.getBoundingClientRect()
-  if (!rect) {
-    return null
-  }
-  return screenToWorld({
-    x: e.clientX - rect.left - rect.width / 2 + cam.x,
-    y: e.clientY - rect.top - rect.height / 2 + cam.y,
-  })
+  return rect ? viewToWorld(clientToView(e, rect), rect, cam) : null
 }
 
 const snap = (v: number, px: number) =>
-    Math.round(px / MAP.cell) % 2 ? (Math.floor(v / MAP.cell) + 0.5) * MAP.cell : Math.round(v / MAP.cell) * MAP.cell
+  Math.round(px / MAP.cell) % 2 ? (Math.floor(v / MAP.cell) + 0.5) * MAP.cell : Math.round(v / MAP.cell) * MAP.cell
 
 const overlapsZone = (a: TerrainZone, b: TerrainZone) =>
-    a.col < b.col + b.cols && a.col + a.cols > b.col &&
-    a.row < b.row + b.rows && a.row + a.rows > b.row
+  a.col < b.col + b.cols && a.col + a.cols > b.col &&
+  a.row < b.row + b.rows && a.row + a.rows > b.row
 
 const paintCell = (pt: Point, type: Brush) => {
   const half = (size.value * MAP.cell) / 2
@@ -319,33 +317,34 @@ const paintCell = (pt: Point, type: Brush) => {
   }
 }
 
-const worldState = () => ({ objects: objects.value, units: units.value, terrainMap: terrainMap.value })
+const place = <T extends StaticObject | Unit>(
+  list: T[], item: T, area: Footprint, terrainType: TerrainType | 'both' | undefined, [busyHint, terrainHint]: [string, string],
+) => {
+  const world = { objects: objects.value, units: units.value, terrainMap: terrainMap.value }
+  hint.value = !isAreaFree(world, area) ? busyHint
+    : !isFootprintTerrainPassable(area, terrainMap.value, terrainType, bridgesOf(objects.value)) ? terrainHint
+    : ''
+  if (!hint.value) {
+    list.push(item)
+    nextId++
+  }
+}
 
 const placeObject = (pt: Point, typeId: string, amount?: number) => {
   const type = OBJECT_TYPES[typeId]
   const bridge = type.passable ? { length: bridgeLength.value, vertical: bridgeVertical.value } : {}
-  const size = objectSize({ type: typeId, ...bridge })
-  const obj: StaticObject = {
+  const { width, height } = objectSize({ type: typeId, ...bridge })
+  const object: StaticObject = {
     id: nextId,
     type: typeId,
     group: type.passable || type.resource ? 0 : group.value,
-    position: { x: snap(pt.x, size.width), y: snap(pt.y, size.height) },
+    position: { x: snap(pt.x, width), y: snap(pt.y, height) },
     ...bridge,
     ...('maxHp' in type ? { hp: type.maxHp } : {}),
     ...(type.resource ? { amount: amount || type.resourceAmount } : {}),
   }
-  const area = staticFootprint(obj)
-  if (!isAreaFree(worldState(), area)) {
-    hint.value = 'Место занято или вне карты'
-    return
-  }
-  if (!type.passable && !isFootprintTerrainPassable(area, terrainMap.value, 'land', bridgesOf(objects.value))) {
-    hint.value = 'Можно ставить только на сушу'
-    return
-  }
-  objects.value.push(obj)
-  nextId++
-  hint.value = ''
+  place(objects.value, object, staticFootprint(object), type.passable ? undefined : 'land',
+    ['Место занято или вне карты', 'Можно ставить только на сушу'])
 }
 
 const placeUnit = (pt: Point) => {
@@ -359,18 +358,8 @@ const placeUnit = (pt: Point) => {
     target: null,
     facing: dirIndex.value * DIRECTION_STEP,
   }
-  const area = unitFootprint(unit)
-  if (!isAreaFree(worldState(), area)) {
-    hint.value = 'Место занято'
-    return
-  }
-  if (!isFootprintTerrainPassable(area, terrainMap.value, type.terrain, bridgesOf(objects.value))) {
-    hint.value = type.terrain === 'water' ? 'Только на воду' : 'Только на сушу'
-    return
-  }
-  units.value.push(unit)
-  nextId++
-  hint.value = ''
+  place(units.value, unit, unitFootprint(unit), type.terrain,
+    ['Место занято', type.terrain === 'water' ? 'Только на воду' : 'Только на сушу'])
 }
 
 const removeById = (id: number) => {
@@ -383,33 +372,35 @@ const removeById = (id: number) => {
 
 const onSelect = (id: number) => (tab.value === 'erase' ? removeById(id) : (selectedId.value = id))
 
-const onMouseDown = (e: MouseEvent) => {
-  if (e.shiftKey) {
-    return startDrag(e)
-  }
-  const pt = toWorld(e)
-  if (!pt) {
-    return
-  }
-  if (tab.value === 'terrain') {
+const tools: Record<Tab, (pt: Point) => void> = {
+  terrain: (pt) => {
     painting = true
     paintCell(pt, brush.value)
-  } else if (tab.value === 'building') {
-    placeObject(pt, buildingId.value)
-  } else if (tab.value === 'resource') {
-    placeObject(pt, depositId.value, depositAmount.value)
-  } else if (tab.value === 'unit') {
-    placeUnit(pt)
-  } else {
-    paintCell(pt, 'land')
+  },
+  building: (pt) => placeObject(pt, buildingId.value),
+  resource: (pt) => placeObject(pt, depositId.value, depositAmount.value),
+  unit: (pt) => placeUnit(pt),
+  erase: (pt) => paintCell(pt, 'land'),
+}
+
+const startDrag = (e: MouseEvent) => {
+  dragging = true
+  lastMouse = { x: e.clientX, y: e.clientY }
+}
+
+const onMouseDown = (e: MouseEvent) => {
+  if (e.shiftKey) {
+    startDrag(e)
+    return
+  }
+  const pt = toWorld(e)
+  if (pt) {
+    tools[tab.value](pt)
   }
 }
 
 const onMouseMove = (e: MouseEvent) => {
-  if (!painting || tab.value !== 'terrain') {
-    return
-  }
-  const pt = toWorld(e)
+  const pt = painting && tab.value === 'terrain' ? toWorld(e) : null
   if (pt) {
     paintCell(pt, brush.value)
   }
@@ -420,47 +411,35 @@ const onRightClick = (e: MouseEvent) => {
   if (!pt) {
     return
   }
-  const unit = units.value.find((u) => Math.hypot(u.position.x - pt.x, u.position.y - pt.y) <= 25)
-  if (unit) {
-    return removeById(unit.id)
+  const target = units.value.find((u) => Math.hypot(u.position.x - pt.x, u.position.y - pt.y) <= 25) ??
+    [...objects.value].reverse().find((o) => isInsideFootprint(o, pt))
+  if (target) {
+    removeById(target.id)
+  } else {
+    paintCell(pt, 'land')
   }
-  const obj = [...objects.value].reverse().find((o) => isInsideFootprint(o, pt))
-  if (obj) {
-    return removeById(obj.id)
-  }
-  paintCell(pt, 'land')
-}
-
-const startDrag = (e: MouseEvent) => {
-  dragging = true
-  lastMouse = { x: e.clientX, y: e.clientY }
 }
 
 const onDragMove = (e: MouseEvent) => {
-  if (!dragging) {
-    return
+  if (dragging) {
+    cam.x += lastMouse.x - e.clientX
+    cam.y += lastMouse.y - e.clientY
+    lastMouse = { x: e.clientX, y: e.clientY }
   }
-  cam.x += lastMouse.x - e.clientX
-  cam.y += lastMouse.y - e.clientY
-  lastMouse = { x: e.clientX, y: e.clientY }
 }
 
-const stopDrag = () => { dragging = false }
-window.addEventListener('mousemove', onDragMove)
-window.addEventListener('mouseup', stopDrag)
-onUnmounted(() => {
-  window.removeEventListener('mousemove', onDragMove)
-  window.removeEventListener('mouseup', stopDrag)
-})
+const stopDrag = () => {
+  dragging = false
+}
 
 const buildScenario = (): Scenario => ({
   id: scenarioId.value,
   name: name.value || `Карта ${size.value}×${size.value}`,
   size: size.value,
-  objects: clone(objects.value),
-  units: clone(units.value),
-  terrain: clone(terrain.value),
-  resources: clone(resources),
+  objects: clonePlain(objects.value),
+  units: clonePlain(units.value),
+  terrain: clonePlain(terrain.value),
+  resources: clonePlain(resources),
 })
 
 const save = () => (hint.value = `Сохранено: ${saveCustomScenario(buildScenario()).name}`)
@@ -472,6 +451,9 @@ const play = async (s: Scenario) => {
 
 const saveAndPlay = () => play(saveCustomScenario(buildScenario()))
 const goHome = () => router.push({ name: ROUTES.INDEX })
+
+useWindowEvent('mousemove', onDragMove)
+useWindowEvent('mouseup', stopDrag)
 </script>
 
 <style scoped lang="scss">
@@ -494,10 +476,6 @@ const goHome = () => router.push({ name: ROUTES.INDEX })
     display: flex;
     flex-direction: column;
     gap: 12px;
-  }
-
-  &__title {
-    margin: 0;
   }
 
   &__saved {
@@ -531,8 +509,14 @@ const goHome = () => router.push({ name: ROUTES.INDEX })
 
   &__layer {
     position: absolute;
-    &--objects { z-index: $z-objects; }
-    &--bridges { z-index: $z-bridges; }
+
+    &--objects {
+      z-index: $z-objects;
+    }
+
+    &--bridges {
+      z-index: $z-bridges;
+    }
   }
 
   &__bar {
@@ -566,10 +550,27 @@ const goHome = () => router.push({ name: ROUTES.INDEX })
     z-index: 20000;
   }
 
-  &__row { display: flex; gap: 6px; }
-  &__col { display: flex; flex-direction: column; gap: 6px; }
-  &__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  &__note { font-size: 12px; opacity: 0.85; }
+  &__row {
+    display: flex;
+    gap: 6px;
+  }
+
+  &__col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  &__note {
+    font-size: 12px;
+    opacity: 0.85;
+  }
 
   &__res {
     padding: 6px;
@@ -587,28 +588,42 @@ const goHome = () => router.push({ name: ROUTES.INDEX })
 
   &__input {
     width: 100%;
-    box-sizing: border-box;
     padding: 5px 7px;
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: $button-radius;
     background: $panel-background;
     color: $panel-text-color;
   }
-}
 
-.editor-page__button {
-  padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: $button-radius;
-  background: $panel-background;
-  color: $panel-text-color;
-  cursor: pointer;
-  font-size: 13px;
+  &__button {
+    font-size: 13px;
 
-  &:hover { background: $panel-background-hover; }
-  &--active { border-color: $selected-color; }
-  &--group { border-left-width: 4px; text-align: left; }
-  &--ok { background: #16a34a; &:hover { background: #15803d; } }
-  &--del { background: #b91c1c; &:hover { background: #991b1b; } }
+    @include button($panel-background, 6px 10px, $panel-background-hover, 1px solid transparent);
+
+    &--active {
+      border-color: $selected-color;
+    }
+
+    &--group {
+      border-left-width: 4px;
+      text-align: left;
+    }
+
+    &--ok {
+      background: $action-color;
+
+      &:hover {
+        background: $action-color-hover;
+      }
+    }
+
+    &--del {
+      background: #b91c1c;
+
+      &:hover {
+        background: #991b1b;
+      }
+    }
+  }
 }
 </style>

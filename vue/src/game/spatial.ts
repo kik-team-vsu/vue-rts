@@ -1,7 +1,7 @@
 import { MAP, OBJECT_TYPES, UNIT_TYPES } from './config'
 import { worldToScreen } from './coords'
 import type { TerrainMap } from './terrain'
-import type { Point, StaticObject, Unit } from './types'
+import type { GameObject, Point, StaticObject, Unit } from './types'
 
 export interface Footprint {
   position: Point
@@ -20,8 +20,17 @@ export interface CollisionOptions {
   reserved?: readonly Footprint[]
 }
 
+export interface ScreenBox {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
 export const COLLISION_EPSILON = 1e-7
 export const SEARCH_STEP = MAP.cell / 2
+
+export const isPassable = (object: { type: string }): boolean => !!OBJECT_TYPES[object.type]?.passable
 
 export const unitFootprint = (unit: Unit): Footprint => ({
   position: unit.position,
@@ -50,12 +59,62 @@ export const isInsideFootprint = (object: StaticObject, point: Point): boolean =
 }
 
 export const isInsideMap = (area: Footprint, mapSize: { width: number; height: number } = MAP): boolean =>
-    Math.abs(area.position.x) + area.halfWidth <= mapSize.width / 2 + COLLISION_EPSILON &&
-    Math.abs(area.position.y) + area.halfHeight <= mapSize.height / 2 + COLLISION_EPSILON
+  Math.abs(area.position.x) + area.halfWidth <= mapSize.width / 2 + COLLISION_EPSILON &&
+  Math.abs(area.position.y) + area.halfHeight <= mapSize.height / 2 + COLLISION_EPSILON
 
 export const overlaps = (a: Footprint, b: Footprint): boolean =>
   Math.abs(a.position.x - b.position.x) < a.halfWidth + b.halfWidth - COLLISION_EPSILON &&
   Math.abs(a.position.y - b.position.y) < a.halfHeight + b.halfHeight - COLLISION_EPSILON
+
+export const cellsAround = (cell: number, cols: number, rows: number): number[] => {
+  const col = cell % cols
+  const row = Math.floor(cell / cols)
+  const cells: number[] = []
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nextCol = col + dx
+      const nextRow = row + dy
+      if (nextCol >= 0 && nextCol < cols && nextRow >= 0 && nextRow < rows) {
+        cells.push(nextRow * cols + nextCol)
+      }
+    }
+  }
+  return cells
+}
+
+export const someCellUnder = (
+  area: Footprint, grid: Pick<TerrainMap, 'cols' | 'rows' | 'width' | 'height'>, test: (index: number) => boolean,
+): boolean => {
+  const minCol = Math.max(0, Math.floor((area.position.x - area.halfWidth + grid.width / 2) / MAP.cell))
+  const maxCol = Math.min(grid.cols - 1, Math.ceil((area.position.x + area.halfWidth + grid.width / 2) / MAP.cell) - 1)
+  const minRow = Math.max(0, Math.floor((area.position.y - area.halfHeight + grid.height / 2) / MAP.cell))
+  const maxRow = Math.min(grid.rows - 1, Math.ceil((area.position.y + area.halfHeight + grid.height / 2) / MAP.cell) - 1)
+  for (let row = minRow; row <= maxRow; row++) {
+    for (let col = minCol; col <= maxCol; col++) {
+      if (test(row * grid.cols + col)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+export const nearest = <T extends { position: Point }>(
+  items: readonly T[], from: Point, accept: (item: T) => boolean, range = Infinity,
+): T | null => {
+  let best: T | null = null
+  let bestDistance = Infinity
+  for (const item of items) {
+    if (accept(item)) {
+      const distance = Math.hypot(item.position.x - from.x, item.position.y - from.y)
+      if (distance <= range && distance < bestDistance) {
+        best = item
+        bestDistance = distance
+      }
+    }
+  }
+  return best
+}
 
 const segmentIntersectsObstacle = (from: Point, to: Point, area: Footprint, obstacle: Footprint): boolean => {
   let enter = 0
@@ -84,19 +143,32 @@ const segmentIntersectsObstacle = (from: Point, to: Point, area: Footprint, obst
   return enter < leave
 }
 
+const isSolid = (item: GameObject, ignoreId?: number): boolean => item.id !== ignoreId && !isPassable(item)
+
+const fillBox = (scratch: Footprint, position: Point, halfWidth: number, halfHeight: number): Footprint => {
+  scratch.position = position
+  scratch.halfWidth = halfWidth
+  scratch.halfHeight = halfHeight
+  return scratch
+}
+
+const objectBox = (object: StaticObject, scratch: Footprint): Footprint => {
+  const type = OBJECT_TYPES[object.type]
+  return fillBox(scratch, object.position, type.width / 2, type.height / 2)
+}
+
+const unitBox = (unit: Unit, scratch: Footprint): Footprint => {
+  const halfSize = UNIT_TYPES[unit.type].width / 2
+  return fillBox(scratch, unit.position, halfSize, halfSize)
+}
+
 export const objectsSweepFree = (
   objects: readonly StaticObject[], from: Point, to: Point, area: Footprint,
   scratch: Footprint, ignoreId?: number,
 ): boolean => {
   for (const object of objects) {
-    if (object.id !== ignoreId && !OBJECT_TYPES[object.type]?.passable) {
-      const type = OBJECT_TYPES[object.type]
-      scratch.position = object.position
-      scratch.halfWidth = type.width / 2
-      scratch.halfHeight = type.height / 2
-      if (segmentIntersectsObstacle(from, to, area, scratch)) {
-        return false
-      }
+    if (isSolid(object, ignoreId) && segmentIntersectsObstacle(from, to, area, objectBox(object, scratch))) {
+      return false
     }
   }
   return true
@@ -104,14 +176,7 @@ export const objectsSweepFree = (
 
 export const sweepFootprintsFree = (
   footprints: readonly Footprint[], from: Point, to: Point, area: Footprint,
-): boolean => {
-  for (const obstacle of footprints) {
-    if (segmentIntersectsObstacle(from, to, area, obstacle)) {
-      return false
-    }
-  }
-  return true
-}
+): boolean => footprints.every((obstacle) => !segmentIntersectsObstacle(from, to, area, obstacle))
 
 export const isAreaFree = (world: CollisionWorld, area: Footprint, options: CollisionOptions = {}): boolean => {
   if (!isInsideMap(area, world.terrainMap ?? MAP)) {
@@ -119,33 +184,16 @@ export const isAreaFree = (world: CollisionWorld, area: Footprint, options: Coll
   }
   const scratch: Footprint = { position: { x: 0, y: 0 }, halfWidth: 0, halfHeight: 0 }
   for (const object of world.objects) {
-    if (object.id !== options.ignoreId && !OBJECT_TYPES[object.type]?.passable) {
-      const type = OBJECT_TYPES[object.type]
-      scratch.position = object.position
-      scratch.halfWidth = type.width / 2
-      scratch.halfHeight = type.height / 2
-      if (overlaps(area, scratch)) {
-        return false
-      }
-    }
-  }
-  for (const unit of world.units) {
-    if (unit.id !== options.ignoreId) {
-      const type = UNIT_TYPES[unit.type]
-      scratch.position = unit.position
-      scratch.halfWidth = type.width / 2
-      scratch.halfHeight = type.width / 2
-      if (overlaps(area, scratch)) {
-        return false
-      }
-    }
-  }
-  for (const obstacle of options.reserved ?? []) {
-    if (overlaps(area, obstacle)) {
+    if (isSolid(object, options.ignoreId) && overlaps(area, objectBox(object, scratch))) {
       return false
     }
   }
-  return true
+  for (const unit of world.units) {
+    if (unit.id !== options.ignoreId && overlaps(area, unitBox(unit, scratch))) {
+      return false
+    }
+  }
+  return (options.reserved ?? []).every((obstacle) => !overlaps(area, obstacle))
 }
 
 export const clampFootprintToMap = (area: Footprint, mapSize: { width: number; height: number } = MAP): Point => ({
@@ -154,9 +202,9 @@ export const clampFootprintToMap = (area: Footprint, mapSize: { width: number; h
 })
 
 export const findNearestFreePosition = (
-    world: CollisionWorld,
-    area: Footprint,
-    options: CollisionOptions & { accept?: (point: Point) => boolean } = {},
+  world: CollisionWorld,
+  area: Footprint,
+  options: CollisionOptions & { accept?: (point: Point) => boolean } = {},
 ): Point | null => {
   const mapSize = world.terrainMap ?? MAP
   if (area.halfWidth * 2 > mapSize.width || area.halfHeight * 2 > mapSize.height) {
@@ -164,7 +212,7 @@ export const findNearestFreePosition = (
   }
   const origin = clampFootprintToMap(area, mapSize)
   const available = (point: Point) => isAreaFree(world, { ...area, position: point }, options) &&
-      (options.accept?.(point) ?? true)
+    (options.accept?.(point) ?? true)
   if (available(origin)) {
     return origin
   }
@@ -173,11 +221,8 @@ export const findNearestFreePosition = (
   let bestDistance = Infinity
   const visit = (dx: number, dy: number) => {
     const distance = (dx * dx + dy * dy) * SEARCH_STEP ** 2
-    if (distance >= bestDistance) {
-      return
-    }
     const point = { x: origin.x + dx * SEARCH_STEP, y: origin.y + dy * SEARCH_STEP }
-    if (available(point)) {
+    if (distance < bestDistance && available(point)) {
       best = point
       bestDistance = distance
     }
@@ -196,15 +241,8 @@ export const findNearestFreePosition = (
   return best
 }
 
-export interface ScreenBox {
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
 export const unitIdsInsideBox = (
-  units: readonly Unit[], box: ScreenBox, camera: Point, viewport: { width: number, height: number },
+  units: readonly Unit[], box: ScreenBox, camera: Point, viewport: { width: number; height: number },
 ): number[] =>
   units
     .filter((unit) => {

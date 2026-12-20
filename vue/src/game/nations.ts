@@ -1,7 +1,7 @@
 import { groupColor } from './config'
 import type { Nation, Scenario } from './types'
 
-export const isNationId = (id: number): boolean => Number.isSafeInteger(id) && id > 0
+const isNationId = (id: number): boolean => Number.isSafeInteger(id) && id > 0
 
 export const getScenarioNations = (scenario: Scenario): Nation[] => {
   const definitions = scenario.nations ?? []

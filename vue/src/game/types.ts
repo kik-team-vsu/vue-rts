@@ -54,21 +54,18 @@ export interface BuildingType extends ObjectType {
   cost: ResourceCost
 }
 
-export type CombatType = 'melee' | 'ranged'
-
 export interface UnitType extends Omit<ObjectType, 'shape'> {
   speedPxPerSecond: number
   maxHp: number
   strength: number
   attackSpeed: number
   attackRange?: number
-  combatType?: CombatType
+  combatType?: 'melee' | 'ranged'
   buildSeconds: number
   maxPerGroup: number
   terrain?: TerrainType | 'both'
   shape?: 'human' | 'boat'
   weapon?: 'axe' | 'bow'
-  footprint?: number
   carryCapacity?: number
   cost: ResourceCost
 }
@@ -88,7 +85,6 @@ export interface GameObject {
 }
 
 export interface StaticObject extends GameObject {
-  type: string
   hp?: number
   amount?: number
   length?: number
@@ -101,7 +97,6 @@ export interface DisplayObject extends StaticObject {
 }
 
 export interface Unit extends GameObject {
-  type: string
   hp: number
   target: Point | null
   path?: Point[] | null
@@ -115,17 +110,13 @@ export interface Unit extends GameObject {
   cargoType?: ResourceType | null
 }
 
-export type GameEventType = 'move' | 'attack' | 'mining'
-
-export type GameEventStatus = 'active' | 'waiting'
-
 export interface GameEvent {
   id: number
-  type: GameEventType
+  type: 'move' | 'attack' | 'mining'
   actorId: number
   target: Point | null
   targetId: number | null
-  status: GameEventStatus
+  status: 'active' | 'waiting'
   started: boolean
   nextId: number | null
 }

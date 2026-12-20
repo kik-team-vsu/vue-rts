@@ -1,8 +1,8 @@
-import type { GameObject, ResourceType } from '@/game/types'
+import type { GameObject, ResourceType } from './types'
 
 export type GameMode = 'destroy' | 'demolish' | 'economy'
 
-export interface ModeInfo {
+interface ModeInfo {
   id: GameMode
   name: string
   hint: string
@@ -64,7 +64,8 @@ export const getEconomyWinner = (goal: EconomyGoal, resources: GroupResources): 
 export const getModeInfo = (mode: GameMode): ModeInfo =>
   GAME_MODES.find((m) => m.id === mode) ?? GAME_MODES[0]
 
-export const getAliveGroupsByMode = (mode: GameMode, units: GameObject[], objects: GameObject[]): number[] => {
-  const items = mode === 'destroy' ? units : [...units, ...objects]
-  return [...new Set(items.map((o) => o.group).filter((group) => group > 0))]
-}
+export const aliveGroups = (items: readonly GameObject[]): number[] =>
+  [...new Set(items.map((item) => item.group).filter((group) => group > 0))]
+
+export const getAliveGroupsByMode = (mode: GameMode, units: GameObject[], objects: GameObject[]): number[] =>
+  aliveGroups(mode === 'destroy' ? units : [...units, ...objects])

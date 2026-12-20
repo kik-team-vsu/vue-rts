@@ -1,7 +1,3 @@
-const MUTATIONS = {
-  SET_RUNNING: 'SET_RUNNING',
-}
-
 const MILLIS_IN_SECOND = 1000
 const MAX_FRAME_SECONDS = 0.1
 
@@ -14,7 +10,7 @@ export default {
     running: false,
   }),
   mutations: {
-    [MUTATIONS.SET_RUNNING]: (state, running) => {
+    SET_RUNNING: (state, running) => {
       state.running = running
     },
   },
@@ -23,7 +19,7 @@ export default {
       if (state.running) {
         return
       }
-      commit(MUTATIONS.SET_RUNNING, true)
+      commit('SET_RUNNING', true)
       lastTime = performance.now()
       const frame = (now) => {
         const secondsPassed = Math.min((now - lastTime) / MILLIS_IN_SECOND, MAX_FRAME_SECONDS)
@@ -36,7 +32,7 @@ export default {
     stop: ({ commit }) => {
       cancelAnimationFrame(frameId)
       frameId = 0
-      commit(MUTATIONS.SET_RUNNING, false)
+      commit('SET_RUNNING', false)
     },
     tick: ({ dispatch, rootState, rootGetters }, secondsPassed) => {
       dispatch('camera/update', secondsPassed, { root: true })

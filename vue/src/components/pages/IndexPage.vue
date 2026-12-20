@@ -5,10 +5,6 @@
   </div>
 </template>
 
-<script setup lang="ts">
-
-</script>
-
 <style scoped lang="scss">
 @use '@/assets/styles/mixins' as *;
 
@@ -18,18 +14,18 @@
   align-items: flex-start;
   gap: 16px;
   padding: 24px;
-}
 
-.index-page__button {
-  font-size: 36px;
-  color: $accent;
-  text-decoration: none;
-  transition: 0.4s;
-  padding: 3px;
+  &__button {
+    font-size: 36px;
+    color: $accent;
+    text-decoration: none;
+    transition: 0.4s;
+    padding: 3px;
 
-  @media (hover: hover) {
-    &:hover {
-      background-color: $accent-hover;
+    @media (hover: hover) {
+      &:hover {
+        background-color: $accent-hover;
+      }
     }
   }
 }

@@ -18,7 +18,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import { lineStyle, worldToScreen } from '@/game/coords'
+import { lineStyle, pointStyle, worldToScreen } from '@/game/coords'
 import type { GameEvent, Point, Unit } from '@/game/types'
 
 const store = useStore()
@@ -26,11 +26,10 @@ const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelecte
 
 const toOrder = (id: number, worldPoints: Point[], queued: boolean) => {
   const points = worldPoints.map(worldToScreen)
-  const to = points[points.length - 1]
   return {
     id,
     queued,
-    targetStyle: { left: to.x + 'px', top: to.y + 'px' },
+    targetStyle: pointStyle(points[points.length - 1]),
     pathStyles: points.slice(1).map((point, index) => lineStyle(points[index], point)),
   }
 }

@@ -30,17 +30,17 @@
       <div class="command-panel__hint">Нация: {{ selectedNationName }}</div>
       <div class="command-panel__buildings">
         <button
-            v-for="building in buildings"
+            v-for="building in buildingButtons"
             :key="building.id"
             class="command-panel__button command-panel__button--build"
             :class="{ 'command-panel__button--active': buildingType === building.id }"
-            :disabled="isBuildingDisabled(building.id, building.cost)"
+            :disabled="building.disabled"
             @mousedown.prevent
             @click="() => startBuilding(building.id)">
-          <span class="command-panel__label">{{ building.name }} {{ building.size }}×{{ building.size }} ({{ buildingCount(building.id) }}/{{ building.maxPerGroup }})</span>
+          <span class="command-panel__label">{{ building.label }}</span>
           <span class="command-panel__cost">
             <span
-                v-for="part in costParts(building.cost, stock)"
+                v-for="part in building.cost"
                 :key="part.resource"
                 class="command-panel__part"
                 :class="{ 'command-panel__part--missing': part.missing }">{{ part.text }}</span>
@@ -56,18 +56,15 @@
           v-for="command in commands"
           :key="command.id"
           class="command-panel__button"
-          :class="{ 'command-panel__button--spawn': command.action === 'world/spawnUnit' }"
-          :disabled="isCommandDisabled(command)"
+          :class="{ 'command-panel__button--spawn': command.spawn }"
+          :disabled="command.disabled"
           @mousedown.prevent
           @click="() => run(command)">
-        <span
-            v-if="isProducingUnit(command.payload)"
-            class="command-panel__progress"
-            :style="{ width: progressPercent + '%' }" />
-        <span class="command-panel__label">{{ buttonLabel(command) }}</span>
-        <span v-if="command.payload" class="command-panel__cost">
+        <span v-if="command.producing" class="command-panel__progress" :style="progressStyle" />
+        <span class="command-panel__label">{{ command.label }}</span>
+        <span v-if="command.spawn" class="command-panel__cost">
           <span
-              v-for="part in costParts(UNIT_TYPES[command.payload].cost, spawnStock)"
+              v-for="part in command.cost"
               :key="part.resource"
               class="command-panel__part"
               :class="{ 'command-panel__part--missing': part.missing }">{{ part.text }}</span>
@@ -80,94 +77,90 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useStore } from 'vuex'
-import { COMMANDS, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import MarketPanel from './MarketPanel.vue'
 import { getBuildingType } from '@/game/building'
+import { COMMANDS, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import { isMarket } from '@/game/market'
 import { canAfford, emptyStock } from '@/game/mining'
+import type { ResourceStock } from '@/game/mining'
 import { RESOURCE_NAMES } from '@/game/modes'
 import type { Command, Nation, ProductionJob, ResourceCost, ResourceType, StaticObject, Unit } from '@/game/types'
 
+const buildings = Object.keys(OBJECT_TYPES).flatMap((id) => {
+  const type = getBuildingType(id)
+  return type ? [{ ...type, id }] : []
+})
+
 const store = useStore()
+const collapsed = ref<boolean>(false)
 const isRunning = computed<boolean>(() => store.getters['game/isRunning'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const buildingType = computed<string | null>(() => store.getters['construction/getTypeId'])
-const buildings = Object.keys(OBJECT_TYPES).flatMap((id) => {
-  const type = getBuildingType(id)
-  return type ? [{ id, name: type.name, size: type.size, maxPerGroup: type.maxPerGroup, cost: type.cost }] : []
-})
-const startBuilding = (typeId: string) => store.dispatch('construction/start', typeId)
-const cancelBuilding = () => store.dispatch('construction/cancel')
-const collapsed = ref<boolean>(false)
-
 const selectedGroup = computed<number>(() => store.getters['construction/getGroup'])
 const nations = computed<Nation[]>(() => store.getters['nations/getAll'])
 const selectedNationName = computed<string>(() => store.getters['nations/getName'](selectedGroup.value))
-const chooseGroup = (group: number) => store.dispatch('construction/setGroup', group)
-
-const stock = computed<Record<ResourceType, number>>(() =>
-    store.getters['world/getResources'](selectedGroup.value) ?? emptyStock())
-
-const costParts = (cost: ResourceCost, groupStock?: Record<ResourceType, number>) =>
-    (Object.keys(cost) as ResourceType[]).map((resource, index) => ({
-      resource,
-      text: `${index > 0 ? ' · ' : ''}${RESOURCE_NAMES[resource]} ${cost[resource]}`,
-      missing: (groupStock?.[resource] ?? 0) < (cost[resource] ?? 0),
-    }))
-
-const buildingCount = (typeId: string) =>
-    store.getters['world/countObjectsOfType'](selectedGroup.value, typeId)
-const isBuildingAtLimit = (typeId: string) => buildingCount(typeId) >= (getBuildingType(typeId)?.maxPerGroup ?? 0)
-const isBuildingDisabled = (typeId: string, cost: ResourceCost) => paused.value || isBuildingAtLimit(typeId) || !canAfford(stock.value, cost)
-const selectedUnits = computed(() => store.getters['selection/getSelectedUnits'])
+const stock = computed<ResourceStock>(() => store.getters['world/getResources'](selectedGroup.value) ?? emptyStock())
+const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
 const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
-
 const selectedMarket = computed(() => (isMarket(selected.value) ? selected.value : null))
-
 const production = computed<ProductionJob | null>(() =>
   selected.value ? store.getters['world/getProductionByBuilding'](selected.value.id) : null)
-const isProducing = computed(() => production.value !== null)
-
 const isConstructing = computed(() =>
   !!selected.value && store.getters['world/getConstructionByObject'](selected.value.id) !== null)
 const progressPercent = computed(() =>
   production.value ? Math.floor(Math.min(1, production.value.elapsed / production.value.duration) * 100) : 0)
-
-const unitCount = (unitType?: string) => (selected.value && unitType !== undefined
-  ? store.getters['world/countUnitsOfType'](selected.value.group, unitType) : 0)
-
-const isAtLimit = (unitType?: string) =>
-    unitType !== undefined && unitCount(unitType) >= UNIT_TYPES[unitType].maxPerGroup
-
-const spawnStock = computed<Record<ResourceType, number> | undefined>(() =>
+const progressStyle = computed(() => ({ width: progressPercent.value + '%' }))
+const spawnStock = computed<ResourceStock | undefined>(() =>
   selected.value ? store.getters['world/getResources'](selected.value.group) : undefined)
-const isUnaffordable = (unitType?: string) =>
-    unitType !== undefined && !canAfford(spawnStock.value, UNIT_TYPES[unitType].cost)
 
-const isProducingUnit = (unitType?: string) => production.value !== null && production.value.unitType === unitType
-const isCommandDisabled = (command: Command) => command.action === 'world/spawnUnit' &&
-  (isProducing.value || isConstructing.value || isAtLimit(command.payload) || isUnaffordable(command.payload))
+const startBuilding = (typeId: string) => store.dispatch('construction/start', typeId)
+const cancelBuilding = () => store.dispatch('construction/cancel')
+const chooseGroup = (group: number) => store.dispatch('construction/setGroup', group)
+const run = (command: Command) => store.dispatch(command.action, command.payload)
 
-const buttonLabel = (command: Command) => {
-  if (command.action !== 'world/spawnUnit' || command.payload === undefined) {
-    return command.label
+const costParts = (cost: ResourceCost, groupStock?: ResourceStock) =>
+  (Object.keys(cost) as ResourceType[]).map((resource, index) => ({
+    resource,
+    text: `${index > 0 ? ' · ' : ''}${RESOURCE_NAMES[resource]} ${cost[resource]}`,
+    missing: (groupStock?.[resource] ?? 0) < (cost[resource] ?? 0),
+  }))
+
+const buildingButtons = computed(() => buildings.map((building) => {
+  const count: number = store.getters['world/countObjectsOfType'](selectedGroup.value, building.id)
+  return {
+    id: building.id,
+    label: `${building.name} ${building.size}×${building.size} (${count}/${building.maxPerGroup})`,
+    disabled: paused.value || count >= building.maxPerGroup || !canAfford(stock.value, building.cost),
+    cost: costParts(building.cost, stock.value),
   }
-  if (isProducingUnit(command.payload)) {
-    return `${command.label} (${progressPercent.value}%)`
+}))
+
+const spawnCommand = (building: StaticObject | Unit, unitType: string) => {
+  const type = UNIT_TYPES[unitType]
+  const count: number = store.getters['world/countUnitsOfType'](building.group, unitType)
+  const producing = production.value !== null && production.value.unitType === unitType
+  const label = 'Создать: ' + type.name
+  return {
+    id: 'spawn-' + unitType,
+    label: producing ? `${label} (${progressPercent.value}%)` : `${label} (${count}/${type.maxPerGroup})`,
+    action: 'world/spawnUnit',
+    payload: unitType,
+    spawn: true,
+    producing,
+    disabled: production.value !== null || isConstructing.value || count >= type.maxPerGroup || !canAfford(spawnStock.value, type.cost),
+    cost: costParts(type.cost, spawnStock.value),
   }
-  return `${command.label} (${unitCount(command.payload)}/${UNIT_TYPES[command.payload].maxPerGroup})`
 }
 
-const spawnCommands = computed<Command[]>(() => (getBuildingType(selected.value?.type ?? '')?.spawns ?? []).map((unitType) => ({
-  id: 'spawn-' + unitType,
-  label: 'Создать: ' + UNIT_TYPES[unitType].name,
-  action: 'world/spawnUnit',
-  payload: unitType,
-})))
+const destroyCommand = { ...COMMANDS.destroy, spawn: false, producing: false, disabled: false, cost: [] }
 
-const commands = computed<Command[]>(() => (selectedUnits.value.length > 0 ? [COMMANDS.destroy] : spawnCommands.value))
-
-const run = (command: Command) => store.dispatch(command.action, command.payload)
+const commands = computed(() => {
+  if (selectedUnits.value.length > 0) {
+    return [destroyCommand]
+  }
+  const building = selected.value
+  return building ? (getBuildingType(building.type)?.spawns ?? []).map((unitType) => spawnCommand(building, unitType)) : []
+})
 </script>
 
 <style scoped lang="scss">
@@ -185,21 +178,13 @@ const run = (command: Command) => store.dispatch(command.action, command.payload
   border-radius: $panel-radius;
 
   &__toggle {
-    padding: 2px 8px;
-    border: 0;
-    border-radius: $button-radius;
-    background: transparent;
-    color: $panel-text-color;
     font: inherit;
     font-weight: bold;
     text-align: left;
-    cursor: pointer;
 
-    &:hover {
-      background: $panel-background-hover;
-    }
+    @include button(transparent, 2px 8px, $panel-background-hover);
   }
-  
+
   &--collapsed {
     padding: 4px;
   }
@@ -216,13 +201,10 @@ const run = (command: Command) => store.dispatch(command.action, command.payload
 
   &__group {
     min-width: 26px;
-    padding: 4px 6px;
-    border: 0;
-    border-radius: $button-radius;
-    color: $panel-text-color;
     font-weight: bold;
-    cursor: pointer;
     opacity: 0.55;
+
+    @include button(null, 4px 6px);
 
     &--active {
       opacity: 1;
@@ -237,11 +219,9 @@ const run = (command: Command) => store.dispatch(command.action, command.payload
     font-size: 13px;
   }
 
-  &__part {
-    &--missing {
-      color: $warning-color;
-      font-weight: bold;
-    }
+  &__part--missing {
+    color: $warning-color;
+    font-weight: bold;
   }
 
   &__buildings {
@@ -257,16 +237,8 @@ const run = (command: Command) => store.dispatch(command.action, command.payload
 
   &__button {
     position: relative;
-    padding: 6px 12px;
-    border: 0;
-    border-radius: $button-radius;
-    background: $danger-color;
-    color: $panel-text-color;
-    cursor: pointer;
 
-    &:hover {
-      background: $danger-color-hover;
-    }
+    @include button($danger-color, $hover: $danger-color-hover);
 
     &:disabled {
       cursor: default;

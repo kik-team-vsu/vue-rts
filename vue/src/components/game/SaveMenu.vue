@@ -9,38 +9,37 @@
         <small>({{ scenarioName(slot.scenarioId) }}, {{ modeName(slot.mode) }})</small>
       </span>
       <div class="save-menu__actions">
-        <button class="save-menu__button" @click="() => save(slot.slot)" title="Сохранить">Сохранить</button>
-        <button class="save-menu__button" :disabled="slot.empty" @click="() => load(slot.slot)" title="Загрузить слот">Загрузить</button>
-        <button class="save-menu__button" :disabled="slot.empty" @click="() => del(slot.slot)" title="Удалить слот">Удалить</button>
+        <button class="save-menu__button" title="Сохранить" @click="() => save(slot.slot)">Сохранить</button>
+        <button class="save-menu__button" :disabled="slot.empty" title="Загрузить слот" @click="() => load(slot.slot)">Загрузить</button>
+        <button class="save-menu__button" :disabled="slot.empty" title="Удалить слот" @click="() => remove(slot.slot)">Удалить</button>
       </div>
     </div>
   </div>
 </template>
 
-<script setup>
-import { onMounted, computed } from 'vue'
+<script setup lang="ts">
+import { computed, onMounted } from 'vue'
 import { useStore } from 'vuex'
-import { findScenarioById } from '@/game/scenarios'
 import { getModeInfo } from '@/game/modes'
+import type { GameMode } from '@/game/modes'
+import { findScenarioById } from '@/game/scenarios'
 
 const store = useStore()
 const slots = computed(() => store.state.save.slots)
 
-const scenarioName = (id) => findScenarioById(id)?.name ?? id
-const modeName = (id) => getModeInfo(id).name
-const formatTime = (timestamp) => new Date(timestamp).toLocaleString()
+const scenarioName = (id: string) => findScenarioById(id)?.name ?? id
+const modeName = (id: GameMode) => getModeInfo(id).name
+const formatTime = (timestamp: number) => new Date(timestamp).toLocaleString()
+
+const refreshAfter = (action: string, slot: number) => {
+  store.dispatch(action, slot)
+  store.dispatch('save/refreshSlots')
+}
+const save = (slot: number) => refreshAfter('save/saveGame', slot)
+const load = (slot: number) => store.dispatch('save/loadGame', slot)
+const remove = (slot: number) => refreshAfter('save/deleteSave', slot)
 
 onMounted(() => store.dispatch('save/refreshSlots'))
-
-const save = (slot) => {
-  store.dispatch('save/saveGame', slot)
-  store.dispatch('save/refreshSlots')
-}
-const load = (slot) => store.dispatch('save/loadGame', slot)
-const del = (slot) => {
-  store.dispatch('save/deleteSave', slot)
-  store.dispatch('save/refreshSlots')
-}
 </script>
 
 <style scoped lang="scss">
@@ -88,13 +87,9 @@ const del = (slot) => {
   }
 
   &__button {
-    background: #3b82f6;
-    color: white;
-    border: none;
-    border-radius: $button-radius;
-    padding: 4px 8px;
-    cursor: pointer;
     font-size: 0.8em;
+
+    @include button(#3b82f6, 4px 8px, $border: none);
 
     &:disabled {
       background: #555;

@@ -1,50 +1,47 @@
 <template>
   <div
       class="game-unit"
-      :class="{ 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining, 'game-unit--ranged': isRanged, 'game-unit--hidden': hidden }"
+      :class="classes"
       :style="style"
       @mousedown.left.stop="(event) => pushEmit(event)">
     <template v-if="shape === 'human'">
       <div class="game-unit__shadow" />
       <div class="game-unit__cube-anchor">
-        <div
-            v-for="face in bodyCube.walls"
-            :key="'body-' + face.side"
-            class="game-unit__cube-face"
-            :class="`game-unit__cube-face--${face.side}`"
-            :style="face.style">
-          <div v-if="face.side === 'front'" class="game-unit__belt">
-            <div class="game-unit__buckle" />
-          </div>
-          <div v-else-if="face.side === 'back'" class="game-unit__back-gear" />
-          <template v-else>
-            <div class="game-unit__limb" :class="`game-unit__limb--${face.side}`">
-              <div v-if="weapon === 'axe'" class="game-unit__axe">
-                <div class="game-unit__axe-blade" />
+        <template v-for="cube in cubes" :key="cube.part">
+          <div
+              v-for="face in cube.walls"
+              :key="face.side"
+              class="game-unit__cube-face"
+              :class="faceClass(face.side)"
+              :style="face.style">
+            <template v-if="cube.part === 'body'">
+              <div v-if="face.side === 'front'" class="game-unit__belt">
+                <div class="game-unit__buckle" />
               </div>
-              <div v-else-if="weapon === 'bow'" class="game-unit__bow">
-                <div class="game-unit__bow-string" />
+              <div v-else-if="face.side === 'back'" class="game-unit__back-gear" />
+              <template v-else>
+                <div class="game-unit__limb" :class="limbClass(face.side)">
+                  <div v-if="weapon === 'axe'" class="game-unit__axe">
+                    <div class="game-unit__axe-blade" />
+                  </div>
+                  <div v-else-if="weapon === 'bow'" class="game-unit__bow">
+                    <div class="game-unit__bow-string" />
+                  </div>
+                </div>
+                <div v-if="carriesOn(face.side)" class="game-unit__cargo" :style="cargoStyle" />
+              </template>
+            </template>
+            <template v-else>
+              <div v-if="face.side === 'front'" class="game-unit__eyes">
+                <span class="game-unit__eye" />
+                <span class="game-unit__eye" />
               </div>
-            </div>
-            <div v-if="cargoColor && face.side === 'left'" class="game-unit__cargo" :style="{ backgroundColor: cargoColor }" />
-          </template>
-        </div>
-        <div class="game-unit__cube-top" :style="bodyCube.topStyle" />
-
-        <div
-            v-for="face in headCube.walls"
-            :key="'head-' + face.side"
-            class="game-unit__cube-face"
-            :class="`game-unit__cube-face--${face.side}`"
-            :style="face.style">
-          <div v-if="face.side === 'front'" class="game-unit__eyes">
-            <span class="game-unit__eye" />
-            <span class="game-unit__eye" />
+              <div v-else-if="face.side === 'back'" class="game-unit__back-hair" />
+              <div v-else class="game-unit__side-hair" />
+            </template>
           </div>
-          <div v-else-if="face.side === 'back'" class="game-unit__back-hair" />
-          <div v-else class="game-unit__side-hair" />
-        </div>
-        <div class="game-unit__cube-top" :style="headCube.topStyle" />
+          <div class="game-unit__cube-top" :style="cube.topStyle" />
+        </template>
       </div>
     </template>
 
@@ -64,33 +61,12 @@
 import { computed } from 'vue'
 import { useStore } from 'vuex'
 import StatusBar from './StatusBar.vue'
-import { depthZIndex, worldToScreen } from '@/game/coords'
+import { boxStyle, depthZIndex, worldToScreen } from '@/game/coords'
+import { buildIsoCube } from '@/game/cube'
 import { overlaps, unitFootprint } from '@/game/spatial'
 import { bridgesOf } from '@/game/terrain'
 import { BOAT_SIZE, boatOutline } from '@/game/vessel'
-import { buildIsoCube } from '@/game/cube'
 import type { ResourceType, Unit, UnitType } from '@/game/types'
-
-const props = withDefaults(defineProps<{
-  unit: Unit
-  type: UnitType
-  selected: boolean
-  hidden?: boolean
-}>(), { hidden: false })
-
-const store = useStore()
-const nationColor = computed<string>(() => store.getters['nations/getColor'](props.unit.group))
-
-const underBridge = computed(() => props.type.terrain === 'water' &&
-  bridgesOf(store.getters['world/getObjects'])
-    .some((bridge) => overlaps(unitFootprint(props.unit), bridge)))
-
-const emit = defineEmits<{ select: [additive: boolean] }>()
-const pushEmit = (event: MouseEvent) => emit('select', event.shiftKey)
-
-const walking = computed(() => !!props.unit.target && !!props.unit.path?.length && !props.unit.blockedFor)
-const attacking = computed(() => !!props.unit.isAttacking && !props.unit.target)
-const mining = computed(() => !!props.unit.isMining)
 
 const CARGO_COLORS: Record<ResourceType, string> = {
   wood: '#a16207',
@@ -98,38 +74,67 @@ const CARGO_COLORS: Record<ResourceType, string> = {
   ore: '#7dd3fc',
   gold: '#fde047',
 }
-const cargoColor = computed(() => (props.unit.cargoType ? CARGO_COLORS[props.unit.cargoType] : ''))
-const strikePeriod = computed(() => (props.type.attackSpeed > 0 ? 1 / props.type.attackSpeed : 1))
+
+const props = defineProps<{
+  unit: Unit
+  type: UnitType
+  selected: boolean
+  hidden?: boolean
+}>()
+
+const emit = defineEmits<{ select: [additive: boolean] }>()
+const pushEmit = (event: MouseEvent) => emit('select', event.shiftKey)
+
+const store = useStore()
+const nationColor = computed<string>(() => store.getters['nations/getColor'](props.unit.group))
+
+const underBridge = computed(() => props.type.terrain === 'water' &&
+  bridgesOf(store.getters['world/getObjects']).some((bridge) => overlaps(unitFootprint(props.unit), bridge)))
+
+const walking = computed(() => !!props.unit.target && !!props.unit.path?.length && !props.unit.blockedFor)
+const attacking = computed(() => !!props.unit.isAttacking && !props.unit.target)
+const mining = computed(() => !!props.unit.isMining)
+const isRanged = computed(() => props.type.combatType === 'ranged')
 const shape = computed(() => props.type.shape ?? 'human')
 const weapon = computed(() => props.type.weapon)
-
-const isRanged = computed(() => props.type.combatType === 'ranged')
-const barWidth = computed(() => Math.round(Math.min(84, Math.max(36, props.type.width * 0.6))))
 const facing = computed(() => props.unit.facing ?? Math.PI / 4)
-const bodyCube = computed(() => {
-  const size = Math.round(props.type.width * 0.65)
-  const height = Math.round(props.type.height * 0.48)
-  return buildIsoCube(size, height, 4, facing.value, props.type.color)
-})
+const strikePeriod = computed(() => (props.type.attackSpeed > 0 ? 1 / props.type.attackSpeed : 1))
+const barWidth = computed(() => Math.round(Math.min(84, Math.max(36, props.type.width * 0.6))))
 
-const headCube = computed(() => {
-  const bodyHeight = Math.round(props.type.height * 0.48)
-  const size = Math.round(props.type.width * 0.46)
-  const height = Math.round(props.type.height * 0.34)
-  return buildIsoCube(size, height, 4 + bodyHeight, facing.value, props.type.color)
+const classes = computed(() => ({
+  'game-unit--selected': props.selected,
+  'game-unit--walking': walking.value,
+  'game-unit--attacking': attacking.value,
+  'game-unit--mining': mining.value,
+  'game-unit--ranged': isRanged.value,
+  'game-unit--hidden': props.hidden,
+}))
+
+const cargoColor = computed(() => (props.unit.cargoType ? CARGO_COLORS[props.unit.cargoType] : ''))
+const cargoStyle = computed(() => ({ backgroundColor: cargoColor.value }))
+const carriesOn = (side: string) => !!cargoColor.value && side === 'left'
+
+const faceClass = (side: string) => `game-unit__cube-face--${side}`
+const limbClass = (side: string) => `game-unit__limb--${side}`
+
+const cubes = computed(() => {
+  const { width, height, color } = props.type
+  const bodyHeight = Math.round(height * 0.48)
+  return [
+    { part: 'body', ...buildIsoCube(Math.round(width * 0.65), bodyHeight, 4, facing.value, color) },
+    { part: 'head', ...buildIsoCube(Math.round(width * 0.46), Math.round(height * 0.34), 4 + bodyHeight, facing.value, color) },
+  ]
 })
 
 const outline = computed(() => boatOutline(props.unit.position, facing.value))
 const boatViewBox = `${-BOAT_SIZE / 2} ${-BOAT_SIZE / 2} ${BOAT_SIZE} ${BOAT_SIZE}`
 
 const style = computed(() => {
+  const { width, height } = props.type
   const point = worldToScreen(props.unit.position)
-  const top = shape.value === 'human' ? point.y - props.type.height : point.y - props.type.height / 2
+  const lift = shape.value === 'human' ? height : height / 2
   return {
-    left: point.x - props.type.width / 2 + 'px',
-    top: top + 'px',
-    width: props.type.width + 'px',
-    height: props.type.height + 'px',
+    ...boxStyle(point.x - width / 2, point.y - lift, width, height),
     zIndex: underBridge.value ? 1 : depthZIndex(point),
     '--strike-period': strikePeriod.value + 's',
   }
@@ -171,24 +176,23 @@ const style = computed(() => {
     position: absolute;
     transform-origin: 0 0;
     border: $outline-width solid $outline-color;
-    box-sizing: border-box;
     overflow: visible;
 
     &--left {
-      background-image: linear-gradient($wall-shade, $wall-shade);
+      @include shade($wall-shade);
     }
 
     &--right,
     &--back {
-      background-image: linear-gradient($wall-shade-dark, $wall-shade-dark);
+      @include shade($wall-shade-dark);
     }
   }
 
   &__cube-top {
     position: absolute;
     border: $outline-width solid $outline-color;
-    box-sizing: border-box;
-    background-image: linear-gradient(rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.18));
+
+    @include shade(rgba(255, 255, 255, 0.18));
   }
 
   &--selected &__cube-face,

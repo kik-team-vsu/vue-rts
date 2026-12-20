@@ -1,15 +1,6 @@
 import { SCENARIOS, findScenarioById } from '@/game/scenarios'
 import { DEFAULT_GOAL, DEFAULT_MODE, GAME_MODES, RESOURCE_NAMES, getAliveGroupsByMode, getEconomyWinner } from '@/game/modes'
 
-
-const MUTATIONS = {
-  SET_PAUSED: 'SET_PAUSED',
-  SET_MODE: 'SET_MODE',
-  SET_GOAL: 'SET_GOAL',
-  START_SCENARIO: 'START_SCENARIO',
-  OPEN_MENU: 'OPEN_MENU',
-}
-
 export default {
   namespaced: true,
   state: () => ({
@@ -39,66 +30,61 @@ export default {
       (state.mode === 'economy' ? getters.getWinner !== null : getters.getAliveGroups.length <= 1),
   },
   mutations: {
-    [MUTATIONS.SET_PAUSED]: (state, paused) => {
+    SET_PAUSED: (state, paused) => {
       state.paused = paused
     },
-    [MUTATIONS.SET_MODE]: (state, mode) => {
+    SET_MODE: (state, mode) => {
       state.mode = mode
     },
-    [MUTATIONS.SET_GOAL]: (state, goal) => {
+    SET_GOAL: (state, goal) => {
       state.economyGoal = goal
     },
-    [MUTATIONS.START_SCENARIO]: (state, scenario) => {
+    START_SCENARIO: (state, scenario) => {
       state.paused = false
       state.started = true
       state.scenarioId = scenario.id
     },
-    [MUTATIONS.OPEN_MENU]: (state) => {
+    OPEN_MENU: (state) => {
       state.started = false
       state.paused = false
     },
-    RESTORE: (state, saved) => {
-      state.started = saved.started
-      state.paused = saved.paused
-      state.scenarioId = saved.scenarioId
-      state.mode = saved.mode
-      state.economyGoal = saved.economyGoal
-    },
+    RESTORE: (state, saved) => Object.assign(state, saved),
   },
   actions: {
     togglePause: ({ state, commit, dispatch }) => {
-      commit(MUTATIONS.SET_PAUSED, !state.paused)
+      commit('SET_PAUSED', !state.paused)
       if (state.paused) {
         dispatch('construction/cancel', null, { root: true })
       }
     },
     setMode: ({ commit }, mode) => {
       if (GAME_MODES.some((m) => m.id === mode)) {
-        commit(MUTATIONS.SET_MODE, mode)
+        commit('SET_MODE', mode)
       }
     },
     setEconomyGoal: ({ commit }, { resource, amount }) => {
       const count = Math.floor(Number(amount))
       if (resource in RESOURCE_NAMES && count >= 1 && count <= 9999) {
-        commit(MUTATIONS.SET_GOAL, { resource, amount: count })
+        commit('SET_GOAL', { resource, amount: count })
       }
     },
     loadScenario: ({ commit, dispatch }, id) => {
       const scenario = findScenarioById(id)
-      if (scenario) {
-        dispatch('world/load', scenario, { root: true })
-        dispatch('camera/centerOn', {x: 0, y: 0}, { root: true })
-        dispatch('nations/load', scenario, { root: true })
-        dispatch('stats/reset', null, { root: true })
-        dispatch('selection/clear', null, { root: true })
-        dispatch('events/clear', null, { root: true })
-        dispatch('construction/cancel', null, { root: true })
-        commit(MUTATIONS.START_SCENARIO, scenario)
-        dispatch('fog/reset', null, { root: true })
+      if (!scenario) {
+        return
       }
+      dispatch('world/load', scenario, { root: true })
+      dispatch('camera/centerOn', { x: 0, y: 0 }, { root: true })
+      dispatch('nations/load', scenario, { root: true })
+      dispatch('stats/reset', null, { root: true })
+      dispatch('selection/clear', null, { root: true })
+      dispatch('events/clear', null, { root: true })
+      dispatch('construction/cancel', null, { root: true })
+      commit('START_SCENARIO', scenario)
+      dispatch('fog/reset', null, { root: true })
     },
     openMenu: ({ commit, dispatch }) => {
-      commit(MUTATIONS.OPEN_MENU)
+      commit('OPEN_MENU')
       dispatch('selection/clear', null, { root: true })
       dispatch('events/clear', null, { root: true })
       dispatch('construction/cancel', null, { root: true })

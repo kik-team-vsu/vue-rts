@@ -3,45 +3,30 @@
       ref="screenView"
       class="game-field"
       :class="{ 'game-field--paused': paused }"
-      @mousedown.left.capture="(e) => placeBuilding(e)"
+      @mousedown.left.capture="(event) => placeBuilding(event)"
       @mousedown.left="(event) => startSelect(event)"
       @mousedown.middle.prevent="(event) => startDrag(event)"
       @mousedown.right="(event) => startFollow(event)"
       @contextmenu.prevent
       @mousemove="(event) => saveMouse(event)"
       @mouseleave="() => resetMouse()">
-
     <div class="game-field__world" :style="worldStyle">
       <GameGround />
 
       <template v-if="started">
         <FogOverlay />
 
-        <div class="game-field__layer game-field__layer--objects">
+        <div v-for="layer in layers" :key="layer.name" class="game-field__layer" :class="layer.modifier">
           <TransitionGroup name="destroy">
             <GameStaticObject
-                v-for="o in staticObjects"
+                v-for="o in layer.objects"
                 :key="o.id"
                 :object="o"
                 :type="OBJECT_TYPES[o.type]"
                 :selected="isHighlighted(o.id)"
                 :fogged="!!o.fogged"
                 :remembered-constructing="!!o.constructing"
-                @select="() => selectObject(o)"/>
-          </TransitionGroup>
-        </div>
-
-        <div class="game-field__layer game-field__layer--bridges">
-          <TransitionGroup name="destroy">
-            <GameStaticObject
-                v-for="o in bridges"
-                :key="o.id"
-                :object="o"
-                :type="OBJECT_TYPES[o.type]"
-                :selected="selectedIds.includes(o.id)"
-                :fogged="!!o.fogged"
-                :remembered-constructing="!!o.constructing"
-                @select="() => selectObject(o)"/>
+                @select="() => selectObject(o)" />
           </TransitionGroup>
         </div>
 
@@ -61,7 +46,7 @@
               :type="UNIT_TYPES[u.type]"
               :selected="selectedIds.includes(u.id)"
               :hidden="!isUnitVisible(u)"
-              @select="(additive) => selectUnit(u.id, additive)"/>
+              @select="(additive) => selectUnit(u.id, additive)" />
         </TransitionGroup>
 
         <div
@@ -70,132 +55,130 @@
             class="game-field__attack-mark"
             :style="attack.markStyle" />
 
-        <BuildingPreview
-            v-if="buildingType && buildingPlacement"
-            :type-id="buildingType"
-            :placement="buildingPlacement" />
+        <BuildingPreview v-if="buildingPlacement" :type-id="buildingType" :placement="buildingPlacement" />
       </template>
     </div>
 
-    <div
-        v-if="selectionBox"
-        class="game-field__selection-box"
-        :style="selectionBoxStyle" />
+    <div v-if="selectionBox" class="game-field__selection-box" :style="selectionBoxStyle" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useStore } from 'vuex'
+import BuildingPreview from './BuildingPreview.vue'
+import FogOverlay from './FogOverlay.vue'
 import GameGround from './GameGround.vue'
 import GameStaticObject from './GameStaticObject.vue'
 import GameUnit from './GameUnit.vue'
 import UnitOrders from './UnitOrders.vue'
-import BuildingPreview from './BuildingPreview.vue'
-import FogOverlay from './FogOverlay.vue'
+import { useWindowEvent } from '@/composables/useWindowEvent'
 import type { BuildingPlacement } from '@/game/building'
 import { CAMERA, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
-import { lineStyle, screenToWorld, worldToScreen } from '@/game/coords'
-import { unitIdsInsideBox } from '@/game/spatial'
+import { clientToView, lineStyle, pointStyle, viewToWorld, worldToScreen } from '@/game/coords'
+import { isPassable, unitIdsInsideBox } from '@/game/spatial'
 import type { ScreenBox } from '@/game/spatial'
-import type { DisplayObject, GameEvent, Point, Unit } from '@/game/types'
+import type { DisplayObject, GameEvent, Point, StaticObject, Unit } from '@/game/types'
 
 const MIN_SELECTION_PX = 5
 const FOLLOW_INTERVAL_MS = 150
 
+const store = useStore()
+const screenView = ref<HTMLElement | null>(null)
+const selectionBox = ref<ScreenBox | null>(null)
+const mouse = { x: 0, y: 0 }
+let mouseInside = false
 let dragging = false
 let dragLast: Point = { x: 0, y: 0 }
-
-const store = useStore()
-const displayObjects = computed<DisplayObject[]>(() => store.getters['fog/getDisplayObjects'])
-const staticObjects = computed<DisplayObject[]>(() =>
-    displayObjects.value.filter((o) => !OBJECT_TYPES[o.type]?.passable))
-const bridges = computed<DisplayObject[]>(() =>
-    displayObjects.value.filter((o) => OBJECT_TYPES[o.type]?.passable))
-const units = computed<Unit[]>(() => store.getters['world/getUnits'])
-const isUnitVisible = computed<(unit: Unit) => boolean>(() => store.getters['fog/isUnitVisible'])
-const visibleUnits = computed<Unit[]>(() => units.value.filter((u) => isUnitVisible.value(u)))
-const selectedIds = computed<number[]>(() => store.getters['selection/getSelectedIds'])
-const minedIds = computed<Set<number>>(() => new Set(
-    store.getters['events/getActive'].flatMap((e: GameEvent) => e.type === 'mining' && e.targetId !== null ? [e.targetId] : [])))
-const isHighlighted = (id: number) => selectedIds.value.includes(id) || minedIds.value.has(id)
-const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
-const buildingType = computed<string | null>(() => store.getters['construction/getTypeId'])
-const buildingPlacement = computed<BuildingPlacement | null>(() => store.getters['construction/getPlacement'])
+let following = false
+let lastFollowTime = 0
+let selectStart: Point | null = null
+let selectAdditive = false
 
 const started = computed<boolean>(() => store.getters['game/getStarted'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const isRunning = computed<boolean>(() => store.getters['game/isRunning'])
-const screenView = ref<HTMLElement | null>(null)
 const camera = computed<Point>(() => store.getters['camera/getPosition'])
-const mouse = { x: 0, y: 0 }
-let mouseInside = false
-const resizeObserver = new ResizeObserver(([entry]) => {
-  store.dispatch('construction/setViewport', { width: entry.contentRect.width, height: entry.contentRect.height })
-})
-
-let following = false
-let lastFollowTime = 0
-
-let selectStart: Point | null = null
-let selectAdditive = false
-const selectionBox = ref<ScreenBox | null>(null)
+const displayObjects = computed<DisplayObject[]>(() => store.getters['fog/getDisplayObjects'])
+const layers = computed(() => [
+  { name: 'objects', modifier: 'game-field__layer--objects', objects: displayObjects.value.filter((o) => !isPassable(o)) },
+  { name: 'bridges', modifier: 'game-field__layer--bridges', objects: displayObjects.value.filter(isPassable) },
+])
+const units = computed<Unit[]>(() => store.getters['world/getUnits'])
+const isUnitVisible = computed<(unit: Unit) => boolean>(() => store.getters['fog/isUnitVisible'])
+const visibleUnits = computed<Unit[]>(() => units.value.filter((u) => isUnitVisible.value(u)))
+const selectedIds = computed<number[]>(() => store.getters['selection/getSelectedIds'])
+const selectedUnitIds = computed<number[]>(() => store.getters['selection/getSelectedUnits'].map((u: Unit) => u.id))
+const minedIds = computed<Set<number>>(() => new Set(
+  store.getters['events/getActive'].flatMap((e: GameEvent) => e.type === 'mining' && e.targetId !== null ? [e.targetId] : [])))
+const isHighlighted = (id: number) => selectedIds.value.includes(id) || minedIds.value.has(id)
+const buildingType = computed<string | null>(() => store.getters['construction/getTypeId'])
+const buildingPlacement = computed<BuildingPlacement | null>(() => store.getters['construction/getPlacement'])
 
 const worldStyle = computed(() => ({
   transform: `translate(${-camera.value.x}px, ${-camera.value.y}px)`,
 }))
 
-const attacks = computed(() => {
-  const result = []
-  for (const unit of visibleUnits.value) {
-    if (unit.isAttacking) {
-      const target = store.getters['world/getById'](unit.targetId)
-      const targetVisible = target && (target.type in UNIT_TYPES
-        ? isUnitVisible.value(target)
-        : store.getters['fog/isObjectVisible'](target))
-      if (targetVisible) {
-        const from = worldToScreen(unit.position)
-        const to = worldToScreen(target.position)
-        result.push({
-          id: unit.id,
-          lineStyle: lineStyle(from, to),
-          markStyle: { left: to.x + 'px', top: to.y + 'px' },
-        })
-      }
-    }
+const isTargetVisible = (target: StaticObject | Unit): boolean => target.type in UNIT_TYPES
+  ? isUnitVisible.value(target as Unit)
+  : store.getters['fog/isObjectVisible'](target)
+
+const attacks = computed(() => visibleUnits.value.flatMap((unit) => {
+  const target = unit.isAttacking ? store.getters['world/getById'](unit.targetId) : null
+  const targetVisible = target && isTargetVisible(target)
+  if (!targetVisible) {
+    return []
   }
-  return result
-})
+  const to = worldToScreen(target.position)
+  return [{ id: unit.id, lineStyle: lineStyle(worldToScreen(unit.position), to), markStyle: pointStyle(to) }]
+}))
 
 const selectionBoxStyle = computed(() =>
   Object.fromEntries(Object.entries(selectionBox.value ?? {}).map(([key, value]) => [key, value + 'px'])))
 
+const resizeObserver = new ResizeObserver(([entry]) => {
+  store.dispatch('construction/setViewport', { width: entry.contentRect.width, height: entry.contentRect.height })
+})
+
+const viewRect = () => screenView.value!.getBoundingClientRect()
+
 const toWorld = (e: MouseEvent): Point => {
-  const rect = screenView.value!.getBoundingClientRect()
-  return screenToWorld({
-    x: e.clientX - rect.left - rect.width / 2 + camera.value.x,
-    y: e.clientY - rect.top - rect.height / 2 + camera.value.y,
-  })
+  const rect = viewRect()
+  return viewToWorld(clientToView(e, rect), rect, camera.value)
 }
+
+const setEdgeScroll = (x: number, y: number) => store.dispatch('camera/setEdgeScroll', { x, y })
+const edgeDirection = (position: number, size: number) =>
+  position < CAMERA.edgePx ? -1 : position > size - CAMERA.edgePx ? 1 : 0
 
 const updateEdgeScroll = () => {
   const view = screenView.value
   if (!view || dragging || !mouseInside) {
-    store.dispatch('camera/setEdgeScroll', { x: 0, y: 0 })
+    setEdgeScroll(0, 0)
     return
   }
-  const direction = (position: number, size: number) =>
-    position < CAMERA.edgePx ? -1 : position > size - CAMERA.edgePx ? 1 : 0
-  store.dispatch('camera/setEdgeScroll', {
-    x: direction(mouse.x, view.clientWidth),
-    y: direction(mouse.y, view.clientHeight),
-  })
+  setEdgeScroll(edgeDirection(mouse.x, view.clientWidth), edgeDirection(mouse.y, view.clientHeight))
+}
+
+const getSelectionBox = (start: Point): ScreenBox => ({
+  left: Math.min(start.x, mouse.x),
+  top: Math.min(start.y, mouse.y),
+  width: Math.abs(mouse.x - start.x),
+  height: Math.abs(mouse.y - start.y),
+})
+
+const isBigEnough = (box: ScreenBox) => box.width > MIN_SELECTION_PX || box.height > MIN_SELECTION_PX
+
+const updateSelectionBox = () => {
+  if (!selectStart) {
+    return
+  }
+  const box = getSelectionBox(selectStart)
+  selectionBox.value = isBigEnough(box) ? box : null
 }
 
 const saveMouse = (e: MouseEvent) => {
-  const rect = screenView.value!.getBoundingClientRect()
-  mouse.x = e.clientX - rect.left
-  mouse.y = e.clientY - rect.top
+  Object.assign(mouse, clientToView(e, viewRect()))
   mouseInside = true
   if (buildingType.value) {
     store.dispatch('construction/setCursor', mouse)
@@ -207,7 +190,7 @@ const saveMouse = (e: MouseEvent) => {
 const resetMouse = () => {
   mouseInside = false
   store.dispatch('construction/setCursor', null)
-  store.dispatch('camera/setEdgeScroll', { x: 0, y: 0 })
+  setEdgeScroll(0, 0)
 }
 
 const clickedObjectId = (e: MouseEvent): number | null => {
@@ -215,14 +198,12 @@ const clickedObjectId = (e: MouseEvent): number | null => {
   return element ? Number(element.dataset.objectId) : null
 }
 
-const moveSelected = (e: MouseEvent) => {
-  store.dispatch('events/orderByClick', {
-    actorIds: selectedUnits.value.map((u) => u.id),
-    point: toWorld(e),
-    append: e.shiftKey,
-    objectId: clickedObjectId(e),
-  })
-}
+const moveSelected = (e: MouseEvent) => store.dispatch('events/orderByClick', {
+  actorIds: selectedUnitIds.value,
+  point: toWorld(e),
+  append: e.shiftKey,
+  objectId: clickedObjectId(e),
+})
 
 const startFollow = (e: MouseEvent) => {
   if (buildingType.value) {
@@ -239,18 +220,12 @@ const follow = (e: MouseEvent, force = false) => {
   if (buildingType.value) {
     following = false
   }
-  if (!following) {
-    return
-  }
   const now = performance.now()
-  if (!force && now - lastFollowTime < FOLLOW_INTERVAL_MS) {
+  if (!following || (!force && now - lastFollowTime < FOLLOW_INTERVAL_MS)) {
     return
   }
   lastFollowTime = now
-  store.dispatch('events/retargetMove', {
-    actorIds: selectedUnits.value.map((u) => u.id),
-    point: toWorld(e),
-  })
+  store.dispatch('events/retargetMove', { actorIds: selectedUnitIds.value, point: toWorld(e) })
 }
 
 const placeBuilding = (e: MouseEvent) => {
@@ -265,13 +240,6 @@ const placeBuilding = (e: MouseEvent) => {
   store.dispatch('construction/place')
 }
 
-const onKeyDown = (e: KeyboardEvent) => {
-  if (e.code === 'Escape' && buildingType.value) {
-    e.preventDefault()
-    store.dispatch('construction/cancel')
-  }
-}
-
 const select = (id: number | null) => store.dispatch('selection/select', id)
 
 const selectObject = (object: DisplayObject) => {
@@ -282,15 +250,6 @@ const selectObject = (object: DisplayObject) => {
 
 const selectUnit = (id: number, additive: boolean) => (additive ? store.dispatch('selection/toggleSelect', id) : select(id))
 
-const getSelectionBox = (start: Point): ScreenBox => ({
-  left: Math.min(start.x, mouse.x),
-  top: Math.min(start.y, mouse.y),
-  width: Math.abs(mouse.x - start.x),
-  height: Math.abs(mouse.y - start.y),
-})
-
-const isBigEnough = (box: ScreenBox) => box.width > MIN_SELECTION_PX || box.height > MIN_SELECTION_PX
-
 const startSelect = (e: MouseEvent) => {
   if (!isRunning.value) {
     return
@@ -300,14 +259,6 @@ const startSelect = (e: MouseEvent) => {
   selectAdditive = e.shiftKey
 }
 
-const updateSelectionBox = () => {
-  if (!selectStart) {
-    return
-  }
-  const box = getSelectionBox(selectStart)
-  selectionBox.value = isBigEnough(box) ? box : null
-}
-
 const finishSelect = () => {
   if (!selectStart || !screenView.value) {
     return
@@ -315,19 +266,15 @@ const finishSelect = () => {
   const box = getSelectionBox(selectStart)
   selectStart = null
   selectionBox.value = null
-
-  if (!isBigEnough(box)) {
-    if (!selectAdditive) {
-      select(null)
-    }
-    return
+  if (isBigEnough(box)) {
+    const ids = unitIdsInsideBox(visibleUnits.value, box, camera.value, {
+      width: screenView.value.clientWidth,
+      height: screenView.value.clientHeight,
+    })
+    store.dispatch(selectAdditive ? 'selection/addToSelection' : 'selection/selectMany', ids)
+  } else if (!selectAdditive) {
+    select(null)
   }
-
-  const ids = unitIdsInsideBox(visibleUnits.value, box, camera.value, {
-    width: screenView.value.clientWidth,
-    height: screenView.value.clientHeight,
-  })
-  store.dispatch(selectAdditive ? 'selection/addToSelection' : 'selection/selectMany', ids)
 }
 
 const startDrag = (e: MouseEvent) => {
@@ -338,11 +285,10 @@ const startDrag = (e: MouseEvent) => {
 
 const onWindowMouseMove = (e: MouseEvent) => {
   follow(e)
-  if (!dragging) {
-    return
+  if (dragging) {
+    store.dispatch('camera/moveBy', { x: dragLast.x - e.clientX, y: dragLast.y - e.clientY })
+    dragLast = { x: e.clientX, y: e.clientY }
   }
-  store.dispatch('camera/moveBy', { x: dragLast.x - e.clientX, y: dragLast.y - e.clientY })
-  dragLast = { x: e.clientX, y: e.clientY }
 }
 
 const onWindowMouseUp = (e: MouseEvent) => {
@@ -358,23 +304,28 @@ const onWindowMouseUp = (e: MouseEvent) => {
   }
 }
 
+const onKeyDown = (e: KeyboardEvent) => {
+  if (e.code === 'Escape' && buildingType.value) {
+    e.preventDefault()
+    store.dispatch('construction/cancel')
+  }
+}
+
 onMounted(() => {
   resizeObserver.observe(screenView.value!)
   store.dispatch('engine/start')
-  window.addEventListener('mousemove', onWindowMouseMove)
-  window.addEventListener('mouseup', onWindowMouseUp)
-  window.addEventListener('keydown', onKeyDown)
 })
 
 onUnmounted(() => {
   resizeObserver.disconnect()
   store.dispatch('construction/cancel')
   store.dispatch('engine/stop')
-  store.dispatch('camera/setEdgeScroll', { x: 0, y: 0 })
-  window.removeEventListener('mousemove', onWindowMouseMove)
-  window.removeEventListener('mouseup', onWindowMouseUp)
-  window.removeEventListener('keydown', onKeyDown)
+  setEdgeScroll(0, 0)
 })
+
+useWindowEvent('mousemove', onWindowMouseMove)
+useWindowEvent('mouseup', onWindowMouseUp)
+useWindowEvent('keydown', onKeyDown)
 </script>
 
 <style scoped lang="scss">

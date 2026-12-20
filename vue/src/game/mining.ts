@@ -1,7 +1,8 @@
 import { OBJECT_TYPES, UNIT_TYPES } from './config'
+import { nearest } from './spatial'
 import type { GameObject, ResourceCost, ResourceType, StaticObject, Unit } from './types'
 
-export const MINING_SECONDS_PER_UNIT = 1
+const MINING_SECONDS_PER_UNIT = 1
 export const MINING_RANGE = 25
 
 export type ResourceStock = Record<ResourceType, number>
@@ -28,20 +29,8 @@ export const canMine = (unit: Unit): boolean => carryCapacity(unit) > 0
 
 export const nearestWarehouse = (
   objects: readonly StaticObject[], unit: Unit, isBuilt: (object: StaticObject) => boolean,
-): StaticObject | null => {
-  let warehouse: StaticObject | null = null
-  let bestDistance = Infinity
-  for (const object of objects) {
-    if (OBJECT_TYPES[object.type]?.storage && object.group === unit.group && isBuilt(object)) {
-      const distance = Math.hypot(object.position.x - unit.position.x, object.position.y - unit.position.y)
-      if (distance < bestDistance) {
-        warehouse = object
-        bestDistance = distance
-      }
-    }
-  }
-  return warehouse
-}
+): StaticObject | null => nearest(objects, unit.position, (object) =>
+  !!OBJECT_TYPES[object.type]?.storage && object.group === unit.group && isBuilt(object))
 
 export const mine = (unit: Unit, deposit: StaticObject, secondsPassed: number): void => {
   const progress = (unit.miningProgress ?? 0) + secondsPassed / MINING_SECONDS_PER_UNIT

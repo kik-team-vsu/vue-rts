@@ -1,10 +1,9 @@
 import { dynamicBlockers, isBlocked, isSegmentFreeStatic, isSweepBlockersFree } from './obstacles'
 import type { NavigationOptions } from './obstacles'
 import {
-  cellToPoint, cellX, cellY, componentAt, nearestReachableCell, navigationGrid, pointToCell,
-  withDynamicBlockers,
+  cellToPoint, cellX, cellY, componentAt, nearestReachableCell, navigationGrid, pointToCell, withDynamicBlockers,
 } from './navigation'
-import { COLLISION_EPSILON, findNearestFreePosition, SEARCH_STEP, squareFootprint } from './spatial'
+import { cellsAround, COLLISION_EPSILON, findNearestFreePosition, SEARCH_STEP, squareFootprint } from './spatial'
 import type { Point, StaticObject } from './types'
 
 const STEP = SEARCH_STEP
@@ -24,7 +23,9 @@ interface PathNode {
 class PathQueue {
   private items: PathNode[] = []
 
-  get length() { return this.items.length }
+  get length() {
+    return this.items.length
+  }
 
   push = (item: PathNode) => {
     let index = this.items.length
@@ -74,8 +75,7 @@ const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => 
       const mid = (lo + hi) >> 1
       if (free(anchor, points[mid])) {
         lo = mid
-      }
-      else {
+      } else {
         hi = mid
       }
     }
@@ -88,7 +88,7 @@ const smoothPath = (from: Point, points: Point[], free: (a: Point, b: Point) => 
 }
 
 export const findPath = (
-    from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: PathOptions = {},
+  from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: PathOptions = {},
 ): Point[] => {
   const blockers = dynamicBlockers(options)
   const grid = withDynamicBlockers(navigationGrid(objects, margin, options.terrain, options.terrainMap), blockers, margin)
@@ -103,28 +103,14 @@ export const findPath = (
     return []
   }
 
-  const seeds: number[] = []
-  const startCell = pointToCell(grid, from)
-  const startCol = startCell % cols
-  const startRow = Math.floor(startCell / cols)
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const col = startCol + dx
-      const row = startRow + dy
-      if (col >= 0 && col < cols && row >= 0 && row < rows) {
-        const cell = row * cols + col
-        if (!blocked[cell] && free(from, cellToPoint(grid, cell))) {
-          seeds.push(cell)
-        }
-      }
-    }
-  }
+  const seeds = cellsAround(pointToCell(grid, from), cols, rows)
+    .filter((cell) => !blocked[cell] && free(from, cellToPoint(grid, cell)))
   const startComponents = new Set(seeds.map((cell) => grid.component[cell]))
   const knownStart = seeds.length > 0 && !startComponents.has(-1)
 
   let goal = findNearestFreePosition(
-      { objects, units: options.units ?? [], terrainMap: options.terrainMap }, squareFootprint(to, margin),
-      { ...options, accept: (point) => !isBlocked(point, objects, margin, options) },
+    { objects, units: options.units ?? [], terrainMap: options.terrainMap }, squareFootprint(to, margin),
+    { ...options, accept: (point) => !isBlocked(point, objects, margin, options) },
   )
   if (knownStart && (!goal || !startComponents.has(componentAt(grid, goal)))) {
     if (options.allowPartial === false) {
@@ -154,6 +140,29 @@ export const findPath = (
 
   const cellPt: Point = { x: 0, y: 0 }
   const nextPt: Point = { x: 0, y: 0 }
+  const isStaticEdgeFree = (cell: number, next: number, dx: number, dy: number) => {
+    const forward = dy === 1 || (dy === 0 && dx === 1)
+    const base = forward ? cell : next
+    const cdx = forward ? dx : -dx
+    const shift = (forward && dy === 0 ? 0 : cdx === 1 ? 1 : cdx === 0 ? 2 : 3) * 2
+    let verdict = (edge[base] >> shift) & 3
+    if (!verdict) {
+      verdict = staticFree(cellPt, nextPt) ? 1 : 2
+      edge[base] = (edge[base] & ~(3 << shift)) | (verdict << shift)
+    }
+    return verdict !== 2
+  }
+  const isEdgeFree = (cell: number, next: number, px: number, py: number, dx: number, dy: number) => {
+    if (!near[cell] && !near[next]) {
+      return true
+    }
+    cellPt.x = px
+    cellPt.y = py
+    nextPt.x = px + dx * STEP
+    nextPt.y = py + dy * STEP
+    return dynamicFree(cellPt, nextPt) && isStaticEdgeFree(cell, next, dx, dy)
+  }
+
   let best = -1
   let bestDistance = distance(from, goal)
   let reached = false
@@ -187,35 +196,12 @@ export const findPath = (
           const nextCost = cost[cell] + (dx && dy ? STEP * Math.SQRT2 : STEP)
           const visitable = (dx || dy) && nextCol >= 0 && nextCol < cols && nextRow >= 0 && nextRow < rows &&
               !closed[next] && !blocked[next] && !(hidden[next] && !hidden[cell]) && nextCost < cost[next]
-          if (visitable) {
-            let edgeFree = true
-            if (near[cell] || near[next]) {
-              cellPt.x = px
-              cellPt.y = py
-              nextPt.x = px + dx * STEP
-              nextPt.y = py + dy * STEP
-              edgeFree = dynamicFree(cellPt, nextPt)
-              if (edgeFree) {
-                const forward = dy === 1 || (dy === 0 && dx === 1)
-                const base = forward ? cell : next
-                const cdx = forward ? dx : -dx
-                const field = forward && dy === 0 ? 0 : cdx === 1 ? 1 : cdx === 0 ? 2 : 3
-                const shift = field * 2
-                let verdict = (edge[base] >> shift) & 3
-                if (!verdict) {
-                  verdict = staticFree(cellPt, nextPt) ? 1 : 2
-                  edge[base] = (edge[base] & ~(3 << shift)) | (verdict << shift)
-                }
-                edgeFree = verdict !== 2
-              }
-            }
-            if (edgeFree) {
-              cost[next] = nextCost
-              parent[next] = cell
-              const nx = px + dx * STEP
-              const ny = py + dy * STEP
-              open.push({ cell: next, cost: nextCost, priority: nextCost + Math.sqrt((goalX - nx) ** 2 + (goalY - ny) ** 2) })
-            }
+          if (visitable && isEdgeFree(cell, next, px, py, dx, dy)) {
+            const nx = px + dx * STEP
+            const ny = py + dy * STEP
+            cost[next] = nextCost
+            parent[next] = cell
+            open.push({ cell: next, cost: nextCost, priority: nextCost + Math.sqrt((goalX - nx) ** 2 + (goalY - ny) ** 2) })
           }
         }
       }
@@ -226,7 +212,9 @@ export const findPath = (
     return []
   }
   const points: Point[] = []
-  for (let cell = best; cell !== -1; cell = parent[cell]) points.push(cellToPoint(grid, cell))
+  for (let cell = best; cell !== -1; cell = parent[cell]) {
+    points.push(cellToPoint(grid, cell))
+  }
   points.reverse()
   if (reached) {
     points.push(goal)
