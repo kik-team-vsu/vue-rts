@@ -29,29 +29,27 @@ export const unitFootprint = (unit: Unit): Footprint => ({
   halfHeight: UNIT_TYPES[unit.type]?.width / 2,
 })
 
-export const staticFootprint = (object: StaticObject): Footprint => ({
-  position: object.position,
-  halfWidth: OBJECT_TYPES[object.type]?.width / 2,
-  halfHeight: OBJECT_TYPES[object.type]?.height / 2,
-})
+export const objectSize = (object: Pick<StaticObject, 'type' | 'length' | 'vertical'>) => {
+  const type = OBJECT_TYPES[object.type]
+  const width = object.length ? object.length * MAP.cell : type.width
+  return object.vertical ? { width: type.height, height: width } : { width, height: type.height }
+}
+
+export const staticFootprint = (object: StaticObject): Footprint => {
+  const { width, height } = objectSize(object)
+  return { position: object.position, halfWidth: width / 2, halfHeight: height / 2 }
+}
 
 export const squareFootprint = (position: Point, margin: number): Footprint => ({
   position, halfWidth: margin, halfHeight: margin,
 })
 
 export const isInsideFootprint = (object: StaticObject, point: Point): boolean => {
-  const type = OBJECT_TYPES[object.type]
-  return Math.abs(object.position.x - point.x) < type.width / 2 &&
-    Math.abs(object.position.y - point.y) < type.height / 2
+  const { width, height } = objectSize(object)
+  return Math.abs(object.position.x - point.x) < width / 2 && Math.abs(object.position.y - point.y) < height / 2
 }
 
-const isValidFootprint = (area: Footprint): boolean =>
-  !!area.position && Number.isFinite(area.position.x) && Number.isFinite(area.position.y) &&
-  Number.isFinite(area.halfWidth) && Number.isFinite(area.halfHeight) &&
-  area.halfWidth > 0 && area.halfHeight > 0
-
 export const isInsideMap = (area: Footprint, mapSize: { width: number; height: number } = MAP): boolean =>
-    isValidFootprint(area) &&
     Math.abs(area.position.x) + area.halfWidth <= mapSize.width / 2 + COLLISION_EPSILON &&
     Math.abs(area.position.y) + area.halfHeight <= mapSize.height / 2 + COLLISION_EPSILON
 
@@ -93,8 +91,6 @@ export const objectsSweepFree = (
   for (const object of objects) {
     if (object.id !== ignoreId && !OBJECT_TYPES[object.type]?.passable) {
       const type = OBJECT_TYPES[object.type]
-      if (!object.position || !type || !Number.isFinite(type.width) || !(type.width > 0) ||
-        !Number.isFinite(type.height) || !(type.height > 0)) return false
       scratch.position = object.position
       scratch.halfWidth = type.width / 2
       scratch.halfHeight = type.height / 2
@@ -110,7 +106,7 @@ export const sweepFootprintsFree = (
   footprints: readonly Footprint[], from: Point, to: Point, area: Footprint,
 ): boolean => {
   for (const obstacle of footprints) {
-    if (!isValidFootprint(obstacle) || segmentIntersectsObstacle(from, to, area, obstacle)) {
+    if (segmentIntersectsObstacle(from, to, area, obstacle)) {
       return false
     }
   }
@@ -125,10 +121,6 @@ export const isAreaFree = (world: CollisionWorld, area: Footprint, options: Coll
   for (const object of world.objects) {
     if (object.id !== options.ignoreId && !OBJECT_TYPES[object.type]?.passable) {
       const type = OBJECT_TYPES[object.type]
-      if (!object.position || !type || !Number.isFinite(type.width) || !(type.width > 0) ||
-        !Number.isFinite(type.height) || !(type.height > 0)) {
-        return false
-      }
       scratch.position = object.position
       scratch.halfWidth = type.width / 2
       scratch.halfHeight = type.height / 2
@@ -140,9 +132,6 @@ export const isAreaFree = (world: CollisionWorld, area: Footprint, options: Coll
   for (const unit of world.units) {
     if (unit.id !== options.ignoreId) {
       const type = UNIT_TYPES[unit.type]
-      if (!unit.position || !type || !Number.isFinite(type.width) || !(type.width > 0)) {
-        return false
-      }
       scratch.position = unit.position
       scratch.halfWidth = type.width / 2
       scratch.halfHeight = type.width / 2
@@ -152,7 +141,7 @@ export const isAreaFree = (world: CollisionWorld, area: Footprint, options: Coll
     }
   }
   for (const obstacle of options.reserved ?? []) {
-    if (!isValidFootprint(obstacle) || overlaps(area, obstacle)) {
+    if (overlaps(area, obstacle)) {
       return false
     }
   }
@@ -170,7 +159,7 @@ export const findNearestFreePosition = (
     options: CollisionOptions & { accept?: (point: Point) => boolean } = {},
 ): Point | null => {
   const mapSize = world.terrainMap ?? MAP
-  if (!isValidFootprint(area) || area.halfWidth * 2 > mapSize.width || area.halfHeight * 2 > mapSize.height) {
+  if (area.halfWidth * 2 > mapSize.width || area.halfHeight * 2 > mapSize.height) {
     return null
   }
   const origin = clampFootprintToMap(area, mapSize)
@@ -194,10 +183,7 @@ export const findNearestFreePosition = (
     }
   }
   const rings = Math.ceil(Math.max(mapSize.width, mapSize.height) / SEARCH_STEP)
-  for (let ring = 1; ring <= rings; ring++) {
-    if ((ring * SEARCH_STEP) ** 2 > bestDistance) {
-      break
-    }
+  for (let ring = 1; ring <= rings && (ring * SEARCH_STEP) ** 2 <= bestDistance; ring++) {
     for (let offset = -ring; offset <= ring; offset++) {
       visit(-ring, offset)
       visit(ring, offset)

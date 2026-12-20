@@ -10,7 +10,4 @@ export const DUEL: Scenario = {
     makeUnit(3, 'warrior', 2, 200, 0),
   ],
   terrain: [],
-  events: [
-    { at: 2, unitId: 3, target: { x: 0, y: 0 } },
-  ],
 }

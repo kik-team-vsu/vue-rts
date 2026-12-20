@@ -42,7 +42,7 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
     if (!unit.path?.length) {
       unit.path = [unit.target]
     }
-    while (budget > 0 && unit.path.length) {
+    while (budget > 0 && unit.path?.length) {
       const waypoint = unit.path[0]
       const dx = waypoint.x - unit.position.x
       const dy = waypoint.y - unit.position.y
@@ -62,22 +62,22 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
           }
           unit.blockedFor = 0
         }
-        break
+        budget = 0
       }
-      unit.position = { ...next }
-      if (distance > 0) {
-        const rawAngle = Math.atan2(dy, dx)
-        const isVessel = UNIT_TYPES[unit.type].shape === 'boat' || UNIT_TYPES[unit.type].shape === 'warship'
-        unit.facing = isVessel ? rawAngle : snapTo8Directions(rawAngle)
-      }
-      unit.blockedFor = 0
-      budget -= step
-      if (distance <= step) {
-        unit.path.shift()
-        if (!unit.path.length) {
-          unit.target = null
-          unit.path = null
-          break
+      else {
+        unit.position = { ...next }
+        if (distance > 0) {
+          const rawAngle = Math.atan2(dy, dx)
+          unit.facing = UNIT_TYPES[unit.type].shape === 'boat' ? rawAngle : snapTo8Directions(rawAngle)
+        }
+        unit.blockedFor = 0
+        budget -= step
+        if (distance <= step) {
+          unit.path.shift()
+          if (!unit.path.length) {
+            unit.target = null
+            unit.path = null
+          }
         }
       }
     }

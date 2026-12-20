@@ -7,5 +7,4 @@ export const BASE: Scenario = {
   objects: START_OBJECTS,
   units: START_UNITS,
   terrain: TERRAIN_ZONES,
-  events: [],
 }

@@ -11,13 +11,11 @@ const clampCamera = (point, terrainMap) => worldToScreen(clampToMap(screenToWorl
 
 export default {
   namespaced: true,
-  state () {
-    return {
-      x: 0,
-      y: 0,
-      edgeScroll: { x: 0, y: 0 },
-    }
-  },
+  state: () => ({
+    x: 0,
+    y: 0,
+    edgeScroll: { x: 0, y: 0 },
+  }),
   getters: {
     getPosition: (state) => ({ x: state.x, y: state.y }),
   },

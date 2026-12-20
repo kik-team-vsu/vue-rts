@@ -1,11 +1,7 @@
 <template>
   <div class="index-page">
-    <RouterLink class="index-page__button" :to="{ name: $routes.GAME }">
-      Начать игру!
-    </RouterLink>
-    <RouterLink class="index-page__button" :to="{ name: $routes.EDITOR }">
-      Редактор карт
-    </RouterLink>
+    <RouterLink class="index-page__button" :to="{ name: $routes.GAME }">Начать игру!</RouterLink>
+    <RouterLink class="index-page__button" :to="{ name: $routes.EDITOR }">Редактор карт</RouterLink>
   </div>
 </template>
 

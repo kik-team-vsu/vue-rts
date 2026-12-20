@@ -2,7 +2,7 @@
   <section class="diplomacy-panel" aria-label="Дипломатия">
     <label>
       Вести переговоры от имени
-      <select v-model="selected" class="diplomacy-panel__field" @change="message = ''">
+      <select v-model="selected" class="diplomacy-panel__field" @change="() => message = ''">
         <option v-for="nation in nations" :key="nation.id" :value="nation.id" class="diplomacy-panel__option">
           {{ nation.name }} · {{ strength(nation.id) }}
         </option>
@@ -15,7 +15,7 @@
         {{ nation.name }} · {{ strength(nation.id) }}
         <div class="diplomacy-panel__hint">{{ allied(nation.id) ? 'Союз' : 'Война' }}</div>
       </div>
-      <button class="diplomacy-panel__button" :disabled="paused" @mousedown.prevent @click="negotiate(nation)">
+      <button class="diplomacy-panel__button" :disabled="paused" @mousedown.prevent @click="() => negotiate(nation)">
         {{ allied(nation.id) ? 'Объявить войну' : 'Предложить союз' }}
       </button>
     </div>
@@ -57,9 +57,7 @@ const replies = {
 
 const negotiate = async (nation: Nation) => {
   const action = allied(nation.id) ? 'declareWar' : 'offerAlliance'
-  const result: keyof typeof replies = await store.dispatch(`nations/${action}`, {
-    from: selected.value, to: nation.id,
-  })
+  const result: keyof typeof replies = await store.dispatch(`nations/${action}`, { from: selected.value, to: nation.id })
   message.value = `${nation.name} — ${replies[result]}`
 }
 </script>

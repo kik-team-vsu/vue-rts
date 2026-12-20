@@ -3,7 +3,7 @@
     <template v-if="selected">
       <div class="info-panel__name">{{ typeName }}</div>
       <div>ID: {{ selected.id }}</div>
-      <div>Координаты: {{ Math.round(selected.position.x) }}, {{ Math.round(selected.position.y) }}</div>
+      <div>Координаты: {{ coordinates }}</div>
       <div>{{ groupName }}</div>
       <template v-if="unit && unitType">
         <div>Жизни: {{ unit.hp }} / {{ unitType.maxHp }}</div>
@@ -42,10 +42,10 @@
     <template v-else>
       <div>ЛКМ — выбрать</div>
       <div>ЛКМ с протяжкой — выбрать юнитов рамкой</div>
-        <div>Shift + ЛКМ — добавить или убрать юнита</div>
-        <div>ПКМ — идти</div>
-        <div>ПКМ по месторождению — рабочий добывает и возит на склад</div>
-        <div>Shift + ПКМ — добавить точку в очередь</div>
+      <div>Shift + ЛКМ — добавить или убрать юнита</div>
+      <div>ПКМ — идти</div>
+      <div>ПКМ по месторождению — рабочий добывает и возит на склад</div>
+      <div>Shift + ПКМ — добавить точку в очередь</div>
       <div>Зажать ПКМ — вести юнитов за курсором</div>
       <div>Туман войны: карта открывается в радиусе обзора</div>
       <div>Курсор к краю экрана — камера</div>
@@ -61,86 +61,28 @@ import { OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import { directionName } from '@/game/coords'
 import { visionOf } from '@/game/fog'
 import { MARKET_FEE } from '@/game/market'
+import { RESOURCE_NAMES } from '@/game/modes'
 import type { GameEvent, StaticObject, Unit } from '@/game/types'
 
 const store = useStore()
 const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
 const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
 
-const unitDirection = computed(() => {
-  if (unit.value) {
-    return directionName(unit.value.facing ?? Math.PI / 4)
-  }
-})
-
-const unit = computed(() => {
-  const selectedObject = selected.value
-  if (!selectedObject) {
-    return null
-  }
-  if ('target' in selectedObject) {
-    return selectedObject
-  }
-  return null
-})
-
-const typeName = computed(() => {
-  if (unit.value) {
-    return UNIT_TYPES[unit.value.type].name
-  }
-  if (selected.value) {
-    return OBJECT_TYPES[selected.value.type].name
-  }
-  return ''
-})
-
-const unitType = computed(() => {
-  if (unit.value) {
-    return UNIT_TYPES[unit.value.type]
-  }
-  return null
-})
-
-const buildingType = computed(() => {
-  if (unit.value || !selected.value) {
-    return null
-  }
-  const type = OBJECT_TYPES[selected.value.type]
-  if ('maxHp' in type) {
-    return type
-  }
-  return null
-})
-
-const depositType = computed(() => {
-  if (unit.value || !selected.value) {
-    return null
-  }
-  const type = OBJECT_TYPES[selected.value.type]
-  if ('resource' in type && type.resource) {
-    return type
-  }
-  return null
-})
+const unit = computed(() => (selected.value && 'target' in selected.value ? selected.value : null))
+const unitType = computed(() => (unit.value ? UNIT_TYPES[unit.value.type] : null))
+const objectType = computed(() => (!unit.value && selected.value ? OBJECT_TYPES[selected.value.type] : null))
+const buildingType = computed(() => (objectType.value && 'maxHp' in objectType.value ? objectType.value : null))
+const depositType = computed(() => (objectType.value?.resource ? objectType.value : null))
+const typeName = computed(() => unitType.value?.name ?? objectType.value?.name ?? '')
+const unitDirection = computed(() => (unit.value ? directionName(unit.value.facing ?? Math.PI / 4) : undefined))
+const coordinates = computed(() => (selected.value ? `${Math.round(selected.value.position.x)}, ${Math.round(selected.value.position.y)}` : ''))
 
 const depositResource = computed(() => depositType.value?.resource ?? null)
 
-const RESOURCE_NAMES = {
-  wood: 'Древесина',
-  stone: 'Камень',
-  ore: 'Руда',
-  gold: 'Золото',
-}
-
 const unitCapacity = computed(() => unitType.value?.carryCapacity)
 
-const unitCargo = computed(() => {
-  const carrier = unit.value
-  if (!carrier?.cargo || !carrier.cargoType) {
-    return undefined
-  }
-  return `${RESOURCE_NAMES[carrier.cargoType]} ${carrier.cargo} / ${unitCapacity.value}`
-})
+const unitCargo = computed(() => (unit.value?.cargo && unit.value.cargoType
+  ? `${RESOURCE_NAMES[unit.value.cargoType]} ${unit.value.cargo} / ${unitCapacity.value}` : undefined))
 
 const stock = computed(() => {
   const group = selected.value?.group
@@ -152,43 +94,24 @@ const stock = computed(() => {
 const marketFee = Math.round(MARKET_FEE * 100)
 const vision = computed(() => (selected.value ? visionOf(selected.value) : 0))
 
-const groupName = computed(() => {
-  if (selected.value) {
-    return store.getters['nations/getName'](selected.value.group)
-  }
-  return 'Нейтральный'
-})
+const groupName = computed(() => (selected.value ? store.getters['nations/getName'](selected.value.group) : 'Нейтральный'))
 
-const unitSpeed = computed(() => {
-  if (unit.value) {
-    return UNIT_TYPES[unit.value.type].speedPxPerSecond
-  }
-})
+const unitSpeed = computed(() => unitType.value?.speedPxPerSecond)
 
 const TERRAIN_NAMES = {
   land: 'суша',
   water: 'вода',
-  mountain: 'горы',
   both: 'суша и вода',
 }
 
-const unitTerrain = computed(() => {
-  if (unitType.value) {
-    return TERRAIN_NAMES[unitType.value.terrain ?? 'both']
-  }
-})
+const unitTerrain = computed(() => (unitType.value ? TERRAIN_NAMES[unitType.value.terrain ?? 'both'] : undefined))
 
 const WEAPON_NAMES = {
   axe: 'Топор',
-  hammer: 'Молоток',
+  bow: 'Лук',
 }
 
-const unitWeapon = computed(() => {
-  const weapon = unitType.value?.weapon
-  if (weapon) {
-    return WEAPON_NAMES[weapon]
-  }
-})
+const unitWeapon = computed(() => (unitType.value?.weapon ? WEAPON_NAMES[unitType.value.weapon] : undefined))
 
 const currentEvent = computed<GameEvent | null>(() => (unit.value ? store.getters['events/getCurrent'](unit.value.id) : null))
 
@@ -203,7 +126,7 @@ const unitAction = computed(() => {
       return unit.value.cargo ? 'Везёт груз на склад' : 'Идёт добывать ресурс'
     }
     const deposit = store.getters['world/getById'](currentEvent.value.targetId)
-    return deposit ? `Добывает: ${RESOURCE_NAMES[OBJECT_TYPES[deposit.type].resource]}` : 'Добывает ресурс'
+    return deposit ? `Добывает: ${RESOURCE_NAMES[OBJECT_TYPES[deposit.type].resource!]}` : 'Добывает ресурс'
   }
   if (currentEvent.value?.type === 'move') {
     return queuedCount.value > 0 ? `Движется, в очереди ещё ${queuedCount.value}` : 'Движется'

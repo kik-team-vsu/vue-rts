@@ -1,124 +1,73 @@
 <template>
   <div
       class="game-unit"
-      :class="[shapeClass, { 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining, 'game-unit--ranged': isRanged, 'game-unit--hidden': hidden }]"
+      :class="{ 'game-unit--selected': selected, 'game-unit--walking': walking, 'game-unit--attacking': attacking, 'game-unit--mining': mining, 'game-unit--ranged': isRanged, 'game-unit--hidden': hidden }"
       :style="style"
       @mousedown.left.stop="(event) => pushEmit(event)">
-    <div v-if="shape === 'human'" class="game-unit__shadow" />
-
     <template v-if="shape === 'human'">
+      <div class="game-unit__shadow" />
       <div class="game-unit__cube-anchor">
         <div
             v-for="face in bodyCube.walls"
             :key="'body-' + face.side"
             class="game-unit__cube-face"
-            :class="[`game-unit__cube-face--${face.side}`, `game-unit__cube-face--${unit.type}`]"
+            :class="`game-unit__cube-face--${face.side}`"
             :style="face.style">
           <div v-if="face.side === 'front'" class="game-unit__belt">
             <div class="game-unit__buckle" />
           </div>
           <div v-else-if="face.side === 'back'" class="game-unit__back-gear" />
-          <template v-else-if="face.side === 'left'">
-            <div class="game-unit__limb game-unit__limb--left" />
-            <div v-if="cargoColor" class="game-unit__cargo" :style="{ backgroundColor: cargoColor }" />
+          <template v-else>
+            <div class="game-unit__limb" :class="`game-unit__limb--${face.side}`">
+              <div v-if="weapon === 'axe'" class="game-unit__axe">
+                <div class="game-unit__axe-blade" />
+              </div>
+              <div v-else-if="weapon === 'bow'" class="game-unit__bow">
+                <div class="game-unit__bow-string" />
+              </div>
+            </div>
+            <div v-if="cargoColor && face.side === 'left'" class="game-unit__cargo" :style="{ backgroundColor: cargoColor }" />
           </template>
-          <div v-else-if="face.side === 'right'" class="game-unit__limb game-unit__limb--right">
-            <div v-if="weapon === 'hammer'" class="game-unit__hammer">
-              <div class="game-unit__hammer-head" />
-            </div>
-            <div v-else-if="weapon === 'axe'" class="game-unit__axe">
-              <div class="game-unit__axe-blade" />
-            </div>
-            <div v-else-if="weapon === 'bow'" class="game-unit__bow">
-              <div class="game-unit__bow-string" />
-            </div>
-          </div>
         </div>
-        <div
-            class="game-unit__cube-top"
-            :style="bodyCube.topStyle" />
+        <div class="game-unit__cube-top" :style="bodyCube.topStyle" />
 
         <div
             v-for="face in headCube.walls"
             :key="'head-' + face.side"
-            class="game-unit__cube-face game-unit__cube-face--head"
+            class="game-unit__cube-face"
             :class="`game-unit__cube-face--${face.side}`"
             :style="face.style">
           <div v-if="face.side === 'front'" class="game-unit__eyes">
             <span class="game-unit__eye" />
             <span class="game-unit__eye" />
           </div>
-          <div v-else-if="face.side === 'left' || face.side === 'right'" class="game-unit__side-hair" />
           <div v-else-if="face.side === 'back'" class="game-unit__back-hair" />
+          <div v-else class="game-unit__side-hair" />
         </div>
-        <div
-            class="game-unit__cube-top game-unit__cube-top--head"
-            :style="headCube.topStyle" />
+        <div class="game-unit__cube-top" :style="headCube.topStyle" />
       </div>
     </template>
 
-    <div v-else class="game-unit__vessel" :style="anchorStyle">
-      <svg class="game-unit__deck" :viewBox="viewBox" :width="vesselSize" :height="vesselSize" :style="deckStyle">
-        <polygon :points="geometry.hullPoints('keel')" :fill="keelColor" />
+    <svg v-else class="game-unit__boat" :viewBox="boatViewBox" :width="BOAT_SIZE" :height="BOAT_SIZE">
+      <polygon :points="outline.keel" fill="rgba(20, 20, 20, 0.6)" />
+      <polygon :points="outline.hull" :fill="type.color" :stroke="selected ? '#fff' : 'rgba(0, 0, 0, 0.55)'" :stroke-width="selected ? 2 : 1.5" />
+      <polygon :points="outline.deck" fill="#8b5a2b" />
+      <line x1="0" y1="0" x2="0" y2="-44" stroke="#3f2a14" stroke-width="2" />
+      <polygon points="1,-44 15,-44 9.4,-39 15,-34 1,-34" :fill="nationColor" stroke="rgba(0, 0, 0, 0.5)" />
+    </svg>
 
-        <polygon :points="geometry.hullPoints('hull')" :fill="type.color" />
-        <polygon :points="geometry.hullPoints('deck')" :fill="deckColor" />
-
-        <g v-if="shape === 'boat'">
-          <line
-              v-for="(bench, index) in geometry.benches"
-              :key="'bench' + index"
-              :x1="bench.x1" :y1="bench.y1" :x2="bench.x2" :y2="bench.y2"
-              stroke="#a56a2a" stroke-width="3" stroke-linecap="round" />
-          <line
-              :x1="geometry.tiller.x1" :y1="geometry.tiller.y1" :x2="geometry.tiller.x2" :y2="geometry.tiller.y2"
-              stroke="#5b3614" stroke-width="3" stroke-linecap="round" />
-        </g>
-
-        <g v-else>
-          <line
-              v-for="(barrel, index) in geometry.barrels"
-              :key="'barrel' + index"
-              :x1="barrel.x1" :y1="barrel.y1" :x2="barrel.x2" :y2="barrel.y2"
-              stroke="#374151" stroke-width="4" stroke-linecap="round" />
-          <circle
-              v-for="(turret, index) in geometry.turrets"
-              :key="'turret' + index"
-              :cx="turret.x" :cy="turret.y" :r="turret.r"
-              fill="#9ca3af" stroke="#1f2937" stroke-width="2" />
-          <polygon :points="geometry.hullPoints('bridge')" fill="#9ca3af" stroke="#1f2937" stroke-width="2" />
-          <ellipse :cx="geometry.funnelAnchor.x" :cy="geometry.funnelAnchor.y" rx="8" ry="5.5" fill="#374151" stroke="#1f2937" stroke-width="2" />
-        </g>
-
-        <polygon :points="geometry.hullPoints('hull')" fill="none"
-                 :stroke="selected ? '#fff' : 'rgba(0, 0, 0, 0.55)'"
-                 :stroke-width="selected ? 2 : 1.5" />
-      </svg>
-
-      <div class="game-unit__upright" :style="uprightStyle">
-        <template v-if="shape === 'warship'">
-          <div class="game-unit__smoke" :class="{ 'game-unit__smoke--moving': walking }" />
-          <div class="game-unit__stack" />
-        </template>
-        <template v-else>
-          <div class="game-unit__flag" :style="{ backgroundColor: nationColor }" />
-          <div class="game-unit__mast" />
-        </template>
-      </div>
-    </div>
-
-    <HpBar :hp="unit.hp" :max-hp="type.maxHp" :group="unit.group" :width="barWidth" />
+    <StatusBar :value="unit.hp" :max="type.maxHp" :group="unit.group" :width="barWidth" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import HpBar from './HpBar.vue'
+import StatusBar from './StatusBar.vue'
 import { depthZIndex, worldToScreen } from '@/game/coords'
 import { overlaps, unitFootprint } from '@/game/spatial'
 import { bridgesOf } from '@/game/terrain'
-import { BOAT_DIMS, WARSHIP_DIMS, vesselGeometry } from '@/game/vessel'
+import { BOAT_SIZE, boatOutline } from '@/game/vessel'
 import { buildIsoCube } from '@/game/cube'
 import type { ResourceType, Unit, UnitType } from '@/game/types'
 
@@ -152,7 +101,6 @@ const CARGO_COLORS: Record<ResourceType, string> = {
 const cargoColor = computed(() => (props.unit.cargoType ? CARGO_COLORS[props.unit.cargoType] : ''))
 const strikePeriod = computed(() => (props.type.attackSpeed > 0 ? 1 / props.type.attackSpeed : 1))
 const shape = computed(() => props.type.shape ?? 'human')
-const shapeClass = computed(() => (shape.value === 'human' ? null : `game-unit--${shape.value}`))
 const weapon = computed(() => props.type.weapon)
 
 const isRanged = computed(() => props.type.combatType === 'ranged')
@@ -171,34 +119,8 @@ const headCube = computed(() => {
   return buildIsoCube(size, height, 4 + bodyHeight, facing.value, props.type.color)
 })
 
-const dims = computed(() => (shape.value === 'warship' ? WARSHIP_DIMS : BOAT_DIMS))
-
-const geometry = computed(() => vesselGeometry(props.unit.position, facing.value, dims.value))
-
-const vesselSize = computed(() => geometry.value.size)
-const viewBox = computed(() => `${-vesselSize.value / 2} ${-vesselSize.value / 2} ${vesselSize.value} ${vesselSize.value}`)
-
-const anchorStyle = {
-  position: 'absolute' as const,
-  left: '50%',
-  top: '50%',
-}
-
-const deckStyle = computed(() => ({
-  position: 'absolute' as const,
-  left: '0',
-  top: '0',
-  transform: 'translate(-50%, -50%)',
-}))
-
-const uprightStyle = computed(() => ({
-  position: 'absolute' as const,
-  left: geometry.value.funnelAnchor.x + 'px',
-  bottom: -geometry.value.funnelAnchor.y + 'px',
-}))
-
-const deckColor = computed(() => (shape.value === 'warship' ? '#6b7280' : '#8b5a2b'))
-const keelColor = 'rgba(20, 20, 20, 0.6)'
+const outline = computed(() => boatOutline(props.unit.position, facing.value))
+const boatViewBox = `${-BOAT_SIZE / 2} ${-BOAT_SIZE / 2} ${BOAT_SIZE} ${BOAT_SIZE}`
 
 const style = computed(() => {
   const point = worldToScreen(props.unit.position)
@@ -367,8 +289,7 @@ const style = computed(() => {
     border-radius: 3px;
   }
 
-  &__axe,
-  &__hammer {
+  &__axe {
     position: absolute;
     left: 0;
     bottom: -8px;
@@ -386,16 +307,6 @@ const style = computed(() => {
     height: 8px;
     border-radius: 20% 70% 70% 20%;
     background: linear-gradient(to right, #e5e7eb, #9ca3af);
-  }
-
-  &__hammer-head {
-    position: absolute;
-    left: -4px;
-    bottom: -1px;
-    width: 12px;
-    height: 7px;
-    border-radius: 2px;
-    background: linear-gradient(to bottom, #e5e7eb, #9ca3af);
   }
 
   &__bow {
@@ -418,54 +329,13 @@ const style = computed(() => {
     background: #f3f4f6;
   }
 
-  &__vessel {
-    pointer-events: none;
-  }
-
-  &__deck {
+  &__boat {
+    position: absolute;
+    left: 50%;
+    top: 50%;
     overflow: visible;
-  }
-
-  &__mast {
-    width: 2px;
-    height: 34px;
-    margin-left: -1px;
-    background: #3f2a14;
-  }
-
-  &__flag {
-    position: absolute;
-    left: 1px;
-    bottom: 34px;
-    width: 14px;
-    height: 10px;
-    clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%);
-    box-shadow: 0 0 0 1px rgba($outline-color, 0.5);
-  }
-
-  &__stack {
-    width: 12px;
-    height: 30px;
-    margin-left: -6px;
-    border: 1px solid rgba($outline-color, 0.6);
-    border-top: 4px solid #111827;
-    border-radius: 3px 3px 0 0;
-    background: linear-gradient(to right, #374151, #9ca3af, #374151);
-  }
-
-  &__smoke {
-    position: absolute;
-    left: 4px;
-    bottom: 30px;
-    width: 26px;
-    height: 16px;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, rgba(220, 220, 220, 0.75), rgba(220, 220, 220, 0));
-    opacity: 0.45;
-
-    &--moving {
-      animation: drift 2.4s ease-out infinite var(--play-state, running);
-    }
+    transform: translate(-50%, -50%);
+    pointer-events: none;
   }
 
   &--walking &__cube-anchor {
@@ -476,19 +346,14 @@ const style = computed(() => {
     animation: walk 0.4s steps(1) infinite var(--play-state, running);
   }
 
-  &--attacking &__limb--right,
-  &--mining &__limb--right {
+  &--attacking &__limb,
+  &--mining &__limb {
     animation: strike var(--strike-period, 1s) ease-in-out infinite var(--play-state, running);
   }
 
-  &--ranged.game-unit--attacking &__limb--right {
+  &--ranged.game-unit--attacking &__limb {
     animation: shoot var(--strike-period, 1s) ease-in-out infinite var(--play-state, running);
   }
-}
-
-.game-unit--boat.game-unit--walking .game-unit__deck,
-.game-unit--warship.game-unit--walking .game-unit__deck {
-  animation: bob 2.2s ease-in-out infinite var(--play-state, running);
 }
 
 @keyframes walk {
@@ -514,45 +379,6 @@ const style = computed(() => {
   50%,
   65% {
     transform: rotate(35deg);
-  }
-}
-
-@keyframes bob {
-  0%,
-  100% {
-    transform: translate(-50%, -50%) translateY(0) rotate(-0.6deg);
-  }
-
-  50% {
-    transform: translate(-50%, -50%) translateY(-2px) rotate(0.6deg);
-  }
-}
-
-.game-unit--boat.game-unit--attacking .game-unit__deck,
-.game-unit--warship.game-unit--attacking .game-unit__deck {
-  animation: recoil var(--strike-period, 1s) ease-out infinite var(--play-state, running);
-}
-
-@keyframes recoil {
-  0%,
-  100% {
-    transform: translate(-50%, -50%) translateY(0) rotate(0deg);
-  }
-
-  12% {
-    transform: translate(-50%, -50%) translateY(2px) rotate(1.2deg);
-  }
-}
-
-@keyframes drift {
-  0% {
-    transform: translateX(0) scale(1);
-    opacity: 0.8;
-  }
-
-  100% {
-    transform: translateX(14px) scale(1.8);
-    opacity: 0;
   }
 }
 

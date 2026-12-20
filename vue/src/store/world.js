@@ -41,22 +41,16 @@ const fitsTerrain = (state, kind, object, area) =>
 const nextId = (objects, units) => Math.max(0, ...objects.map((object) => object.id), ...units.map((unit) => unit.id)) + 1
 
 const canAddObject = (state, {kind, object}) => {
-    if (!object || !Number.isSafeInteger(object.id) || object.id <= 0 ||
-        !Number.isInteger(object.group) || object.group < 0) return false
-    if ([...state.objects, ...state.units].some((item) => item.id === object.id)) {
-      return false
-    }
     if (kind === 'unit' && Object.hasOwn(UNIT_TYPES, object.type)) {
-        return Number.isFinite(object.hp) && object.hp > 0 && isAreaFree(state, unitFootprint(object)) &&
+        return isAreaFree(state, unitFootprint(object)) &&
             fitsTerrain(state, kind, object, unitFootprint(object))
     }
     if (kind === 'static' && Object.hasOwn(OBJECT_TYPES, object.type)) {
         const type = OBJECT_TYPES[object.type]
         if ('size' in type) {
-            return Number.isFinite(object.hp) && object.hp > 0 && getBuildingError(state, staticFootprint(object)) === ''
+            return getBuildingError(state, staticFootprint(object)) === ''
         }
-        return (!('maxHp' in type) || (Number.isFinite(object.hp) && object.hp > 0)) &&
-            isAreaFree(state, staticFootprint(object)) && fitsTerrain(state, kind, object, staticFootprint(object))
+        return isAreaFree(state, staticFootprint(object)) && fitsTerrain(state, kind, object, staticFootprint(object))
     }
     return false
 }
@@ -65,12 +59,13 @@ const isActive = (rootState, rootGetters) => rootGetters['game/isRunning'] && !r
 
 const makeSpawnedUnit = (state, building, unitType) => {
     const unitStats = UNIT_TYPES[unitType]
+    const offset = OBJECT_TYPES[building.type].width / 2 + unitStats.width / 2 + MAP.cell / 2
     const unit = {
         id: state.nextObjectId,
         type: unitType,
         group: building.group,
         hp: unitStats.maxHp,
-        position: building.position,
+        position: {x: building.position.x + offset, y: building.position.y + offset},
         target: null,
         facing: Math.PI / 4,
     }
@@ -82,17 +77,15 @@ const makeSpawnedUnit = (state, building, unitType) => {
 
 export default {
     namespaced: true,
-    state() {
-        return {
-            objects: [],
-            units: [],
-            nextObjectId: 1,
-            terrainMap: buildTerrainMap(SCENARIOS[0].terrain),
-            production: [],
-            constructions: [],
-            resources: {},
-        }
-    },
+    state: () => ({
+        objects: [],
+        units: [],
+        nextObjectId: 1,
+        terrainMap: buildTerrainMap(SCENARIOS[0].terrain),
+        production: [],
+        constructions: [],
+        resources: {},
+    }),
     getters: {
         getObjects: (state) => state.objects,
         getUnits: (state) => state.units,
@@ -130,9 +123,6 @@ export default {
             }
         },
         [MUTATIONS.ADD_OBJECT]: (state, payload) => {
-            if (!canAddObject(state, payload)) {
-              return
-            }
             const object = {...payload.object, position: {...payload.object.position}}
             if (payload.kind === 'unit') {
                 object.target = null
@@ -172,13 +162,10 @@ export default {
             if (unit) {
                 unit.target = null
                 unit.path = null
-                if (unit.targetId !== null && unit.targetId !== undefined) {
-                    const goal = state.units.find((u) => u.id === unit.targetId) ?? state.objects.find((o) => o.id === unit.targetId)
-                    if (goal) {
-                        const angle = Math.atan2(goal.position.y - unit.position.y, goal.position.x - unit.position.x)
-                        const isVessel = UNIT_TYPES[unit.type].shape === 'boat' || UNIT_TYPES[unit.type].shape === 'warship'
-                        unit.facing = isVessel ? angle : snapTo8Directions(angle)
-                    }
+                const goal = state.units.find((u) => u.id === unit.targetId) ?? state.objects.find((o) => o.id === unit.targetId)
+                if (goal) {
+                    const angle = Math.atan2(goal.position.y - unit.position.y, goal.position.x - unit.position.x)
+                    unit.facing = UNIT_TYPES[unit.type].shape === 'boat' ? angle : snapTo8Directions(angle)
                 }
             }
         },
@@ -210,6 +197,7 @@ export default {
             }
             mine(unit, deposit, secondsPassed)
             unit.isMining = deposit.amount > 0
+            unit.facing = snapTo8Directions(Math.atan2(deposit.position.y - unit.position.y, deposit.position.x - unit.position.x))
         },
         [MUTATIONS.STORE_CARGO]: (state, id) => {
             const unit = state.units.find((u) => u.id === id)
@@ -229,16 +217,10 @@ export default {
         },
         [MUTATIONS.EXCHANGE_RESOURCES]: (state, {group, from, to, give, receive}) => {
             const stock = state.resources[group]
-            if (!stock || stock[from] < give) {
-              return
-            }
             stock[from] -= give
             stock[to] += receive
         },
         [MUTATIONS.START_PRODUCTION]: (state, job) => {
-            if (state.production.some((item) => item.buildingId === job.buildingId)) {
-              return
-            }
             state.production.push({...job})
         },
         [MUTATIONS.TICK_PRODUCTION]: (state, secondsPassed) => {
@@ -250,9 +232,6 @@ export default {
             state.production = state.production.filter((job) => job.buildingId !== buildingId)
         },
         [MUTATIONS.START_CONSTRUCTION]: (state, job) => {
-            if (state.constructions.some((item) => item.objectId === job.objectId)) {
-              return
-            }
             state.constructions.push({...job})
         },
         [MUTATIONS.TICK_CONSTRUCTION]: (state, secondsPassed) => {
@@ -278,10 +257,7 @@ export default {
             commit(MUTATIONS.LOAD, scenario)
         },
         addObject: ({state, commit, rootState, rootGetters}, payload) => {
-            if (!isActive(rootState, rootGetters) || !payload || !canAddObject(state, payload)) {
-              return false
-            }
-            if (payload.object.group > 0 && !rootGetters['nations/getById'](payload.object.group)) {
+            if (!isActive(rootState, rootGetters) || !canAddObject(state, payload)) {
               return false
             }
             commit(MUTATIONS.ADD_OBJECT, payload)
@@ -289,29 +265,13 @@ export default {
         },
         spawnUnit: ({state, commit, getters, rootGetters}, unitType) => {
             const building = rootGetters['selection/getSelected']
-            if (!building || !Object.hasOwn(OBJECT_TYPES, building.type) || !Object.hasOwn(UNIT_TYPES, unitType)) {
+            const {cost, maxPerGroup, buildSeconds} = UNIT_TYPES[unitType]
+            if (!building || !(getBuildingType(building.type)?.spawns ?? []).includes(unitType) ||
+                getters.getProductionByBuilding(building.id) || getters.getConstructionByObject(building.id) ||
+                getters.countUnitsOfType(building.group, unitType) >= maxPerGroup || !canAfford(state.resources[building.group], cost)) {
                 return false
             }
-            const spawns = OBJECT_TYPES[building.type].spawns ?? []
-            if (!spawns.includes(unitType) || state.production.some((job) => job.buildingId === building.id)) {
-                return false
-            }
-            if (getters.getConstructionByObject(building.id)) {
-                return false
-            }
-            if (getters.countUnitsOfType(building.group, unitType) >= UNIT_TYPES[unitType].maxPerGroup) {
-                return false
-            }
-            const cost = UNIT_TYPES[unitType].cost
-            if (!canAfford(state.resources[building.group], cost)) {
-                return false
-            }
-            commit(MUTATIONS.START_PRODUCTION, {
-                buildingId: building.id,
-                unitType,
-                elapsed: 0,
-                duration: UNIT_TYPES[unitType].buildSeconds,
-            })
+            commit(MUTATIONS.START_PRODUCTION, {buildingId: building.id, unitType, elapsed: 0, duration: buildSeconds})
             commit(MUTATIONS.SPEND_RESOURCES, {group: building.group, cost})
             return true
         },
@@ -331,24 +291,18 @@ export default {
             commit(MUTATIONS.EXCHANGE_RESOURCES, {group: market.group, from, to, give: quote.give, receive: quote.receive})
             return true
         },
-        updateProduction: ({state, commit, dispatch, getters, rootState, rootGetters}, secondsPassed) => {
-            if (!isActive(rootState, rootGetters)) {
-                return
-            }
+        updateProduction: ({state, commit, getters}, secondsPassed) => {
             commit(MUTATIONS.TICK_PRODUCTION, secondsPassed)
             state.production
                 .filter((job) => job.elapsed >= job.duration)
                 .forEach((job) => {
                     const building = state.objects.find((o) => o.id === job.buildingId)
-                    if (!building) {
-                        commit(MUTATIONS.REMOVE_PRODUCTION, job.buildingId)
-                        return
-                    }
                     if (getters.countUnitsOfType(building.group, job.unitType) >= UNIT_TYPES[job.unitType].maxPerGroup) {
                         return
                     }
                     const unit = makeSpawnedUnit(state, building, job.unitType)
-                    if (unit && dispatch('addObject', {kind: 'unit', object: unit})) {
+                    if (unit && canAddObject(state, {kind: 'unit', object: unit})) {
+                        commit(MUTATIONS.ADD_OBJECT, {kind: 'unit', object: unit})
                         commit(MUTATIONS.REMOVE_PRODUCTION, job.buildingId)
                     }
                 })
@@ -367,44 +321,23 @@ export default {
             const object = state.objects.find((o) => o.id === objectId)
             const type = object ? getBuildingType(object.type) : null
             if (object && type) {
-                commit(MUTATIONS.START_CONSTRUCTION, {
-                    objectId,
-                    elapsed: 0,
-                    duration: type.buildSeconds,
-                })
+                commit(MUTATIONS.START_CONSTRUCTION, {objectId, elapsed: 0, duration: type.buildSeconds})
             }
         },
-        updateConstruction: ({state, commit, rootState, rootGetters}, secondsPassed) => {
-            if (!isActive(rootState, rootGetters)) {
-                return
-            }
+        updateConstruction: ({state, commit}, secondsPassed) => {
             commit(MUTATIONS.TICK_CONSTRUCTION, secondsPassed)
             state.constructions
-                .filter((job) => {
-                    const building = state.objects.find((o) => o.id === job.objectId)
-                    return !building || job.elapsed >= job.duration
-                })
+                .filter((job) => job.elapsed >= job.duration)
                 .forEach((job) => commit(MUTATIONS.REMOVE_CONSTRUCTION, job.objectId))
         },
-        destroySelectedUnits: ({dispatch, rootGetters}) => {
-            if (!rootGetters['game/isRunning']) {
-                return
-            }
-            rootGetters['selection/getSelectedUnits'].forEach((unit) => dispatch('destroyObject', unit.id))
-        },
-        removeDead: ({state, dispatch, rootState, rootGetters}) => {
-            if (!isActive(rootState, rootGetters)) {
-                return
-            }
+        destroySelectedUnits: ({dispatch, rootGetters}) => rootGetters['selection/getSelectedUnits'].forEach((unit) => dispatch('destroyObject', unit.id)),
+        removeDead: ({state, dispatch}) => {
             const dead = [...state.units, ...state.objects].filter((o) =>
                 (o.hp !== undefined && o.hp <= 0) || (o.amount !== undefined && o.amount <= 0))
             dead.filter((o) => o.hp !== undefined && o.hp <= 0).forEach((o) => dispatch('stats/recordKill', o, {root: true}))
             dead.forEach((o) => dispatch('destroyObject', o.id))
         },
-        moveUnits: ({state, commit, rootState, rootGetters}, secondsPassed) => {
-            if (!isActive(rootState, rootGetters)) {
-                return
-            }
+        moveUnits: ({state, commit}, secondsPassed) => {
             if (state.units.some((u) => u.target)) {
                 commit(MUTATIONS.MOVE_UNITS, secondsPassed)
             }

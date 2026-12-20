@@ -3,18 +3,24 @@ import { markRaw } from 'vue'
 const PREFIX = 'vue-rts-save-'
 const SLOT_COUNT = 5
 
-function mapToArray(map) {
-  if (!map) return []
-  if (map instanceof Map) return Array.from(map.entries())
+const mapToArray = (map) => {
+  if (!map) {
+    return []
+  }
+  if (map instanceof Map) {
+    return Array.from(map.entries())
+  }
   return Object.entries(map)
 }
 
-function arrayToMap(arr) {
-  if (!arr || !Array.isArray(arr)) return new Map()
+const arrayToMap = (arr) => {
+  if (!arr || !Array.isArray(arr)) {
+    return new Map()
+  }
   return new Map(arr)
 }
 
-function serializeFog(fogState) {
+const serializeFog = (fogState) => {
   const gridsMap = fogState.grids instanceof Map
     ? fogState.grids
     : new Map(Object.entries(fogState.grids ?? {}))
@@ -30,7 +36,7 @@ function serializeFog(fogState) {
   }
 }
 
-function deserializeFog(saved) {
+const deserializeFog = (saved) => {
   const gridsMap = arrayToMap(saved.grids)
   const memoryMap = arrayToMap(saved.memory)
   const grids = {}
@@ -57,8 +63,10 @@ export default {
     slots: [],
   }),
   actions: {
-    saveGame({ rootState }, slot) {
-      if (slot < 1 || slot > SLOT_COUNT) return false
+    saveGame: ({ rootState }, slot) => {
+      if (slot < 1 || slot > SLOT_COUNT) {
+        return false
+      }
       const data = {
         version: 1,
         timestamp: Date.now(),
@@ -76,9 +84,11 @@ export default {
       return true
     },
 
-    loadGame({ commit, dispatch }, slot) {
+    loadGame: ({ commit, dispatch }, slot) => {
       const raw = localStorage.getItem(PREFIX + slot)
-      if (!raw) return false
+      if (!raw) {
+        return false
+      }
       const data = JSON.parse(raw)
       dispatch('selection/clear', null, { root: true })
       dispatch('construction/cancel', null, { root: true })
@@ -92,12 +102,9 @@ export default {
       return true
     },
 
-    deleteSave({ commit }, slot) {
-      localStorage.removeItem(PREFIX + slot)
-      commit('REFRESH_SLOTS')
-    },
+    deleteSave: (_, slot) => localStorage.removeItem(PREFIX + slot),
 
-    refreshSlots({ commit }) {
+    refreshSlots: ({ commit }) => {
       const slots = []
       for (let i = 1; i <= SLOT_COUNT; i++) {
         const raw = localStorage.getItem(PREFIX + i)
@@ -118,9 +125,8 @@ export default {
     },
   },
   mutations: {
-    SET_SLOTS(state, slots) {
+    SET_SLOTS: (state, slots) => {
       state.slots = slots
     },
-    REFRESH_SLOTS() {},
   },
 }

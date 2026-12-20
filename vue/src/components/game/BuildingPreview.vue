@@ -16,34 +16,33 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import GameStaticObject from './GameStaticObject.vue'
-import { MAP } from '@/game/config'
+import { MAP, OBJECT_TYPES } from '@/game/config'
 import { worldToScreen } from '@/game/coords'
 import type { BuildingPlacement } from '@/game/building'
 import type { BuildingType, StaticObject } from '@/game/types'
 
 const props = defineProps<{
   typeId: string
-  type: BuildingType
   placement: BuildingPlacement
-  group: number
 }>()
 
+const type = computed(() => OBJECT_TYPES[props.typeId] as BuildingType)
 const object = computed<StaticObject>(() => ({
-  id: 0, type: props.typeId, group: props.group, position: { x: 0, y: 0 },
+  id: 0, type: props.typeId, group: 0, position: { x: 0, y: 0 },
 }))
 const style = computed(() => {
   const point = worldToScreen(props.placement.position)
   return { left: point.x + 'px', top: point.y + 'px' }
 })
 const footprintStyle = computed(() => ({
-  left: -props.type.width / 2 + 'px',
-  top: -props.type.height / 2 + 'px',
-  width: props.type.width + 'px',
-  height: props.type.height + 'px',
+  left: -type.value.width / 2 + 'px',
+  top: -type.value.height / 2 + 'px',
+  width: type.value.width + 'px',
+  height: type.value.height + 'px',
   backgroundSize: `${MAP.cell}px ${MAP.cell}px`,
 }))
 const labelStyle = computed(() => ({
-  top: worldToScreen({ x: props.type.width / 2, y: props.type.height / 2 }).y + 12 + 'px',
+  top: worldToScreen({ x: type.value.width / 2, y: type.value.height / 2 }).y + 12 + 'px',
 }))
 </script>
 
