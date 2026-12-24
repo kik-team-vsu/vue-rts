@@ -14,12 +14,7 @@ export default {
   getters: {
     getAll: (state) => state.list,
     getById: (state) => (id) => state.list.find((nation) => nation.id === id) ?? null,
-    getName: (state, getters) => (id) => {
-      if (id === 0) {
-        return 'Нейтральные'
-      }
-      return getters.getById(id)?.name ?? `Нация ${id}`
-    },
+    getName: (state, getters) => (id) => id === 0 ? 'Нейтральные' : getters.getById(id)?.name ?? `Нация ${id}`,
     getColor: (state, getters) => (id) => getters.getById(id)?.color ?? groupColor(id),
     getActive: (state, getters, rootState, rootGetters) =>
       state.list.filter((nation) => rootGetters['game/getAliveGroups'].includes(nation.id)),
@@ -27,8 +22,7 @@ export default {
     getStrength: (state, getters) => (id) => getters.strengths[id] ?? 0,
     canNegotiate: (state, getters, rootState, rootGetters) => (from, to) =>
       rootGetters['game/isRunning'] && !rootGetters['game/getPaused'] && from !== to &&
-      getters.getActive.some((nation) => nation.id === from) &&
-      getters.getActive.some((nation) => nation.id === to),
+      [from, to].every((id) => getters.getActive.some((nation) => nation.id === id)),
     areAllies: (state) => (first, second) => !!state.alliances[pairKey(first, second)],
     areEnemies: (state, getters) => (first, second) =>
       !!getters.getById(first) && !!getters.getById(second) &&
@@ -47,10 +41,7 @@ export default {
         delete state.alliances[key]
       }
     },
-    RESTORE: (state, saved) => {
-      state.list = saved.list
-      state.alliances = saved.alliances
-    },
+    RESTORE: (state, saved) => Object.assign(state, saved),
   },
   actions: {
     offerAlliance: ({ getters, commit, dispatch }, { from, to }) => {

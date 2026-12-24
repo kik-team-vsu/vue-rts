@@ -1,4 +1,4 @@
-import { makeBuilding, makeUnit } from './helpers'
+import { makeBuilding, makeNeutral, makeUnit } from './helpers'
 import type { Scenario } from '@/game/types'
 
 export const FOUR_NATIONS: Scenario = {
@@ -19,13 +19,13 @@ export const FOUR_NATIONS: Scenario = {
     makeBuilding(6, 'warehouse', 4, 600, -400),
     makeBuilding(7, 'warehouse', 7, -600, 400),
     makeBuilding(8, 'warehouse', 10, 600, 400),
-    { id: 17, type: 'forest', group: 0, position: { x: -850, y: -600 } },
-    { id: 18, type: 'forest', group: 0, position: { x: 850, y: -600 } },
-    { id: 19, type: 'forest', group: 0, position: { x: -850, y: 600 } },
-    { id: 20, type: 'forest', group: 0, position: { x: 850, y: 600 } },
-    { id: 21, type: 'stone', group: 0, position: { x: 0, y: -200 } },
-    { id: 22, type: 'gold', group: 0, position: { x: 0, y: 200 } },
-    { id: 23, type: 'ore', group: 0, position: { x: 200, y: 0 } },
+    makeNeutral(17, 'forest', -850, -600),
+    makeNeutral(18, 'forest', 850, -600),
+    makeNeutral(19, 'forest', -850, 600),
+    makeNeutral(20, 'forest', 850, 600),
+    makeNeutral(21, 'stone', 0, -200),
+    makeNeutral(22, 'gold', 0, 200),
+    makeNeutral(23, 'ore', 200, 0),
   ],
   units: [
     makeUnit(9, 'worker', 1, -450, -600),

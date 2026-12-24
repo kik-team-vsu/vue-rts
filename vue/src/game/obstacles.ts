@@ -47,7 +47,7 @@ const tallShapes = (objects: readonly StaticObject[]): TallShape[] => {
   return shapes
 }
 
-export const isHidden = (point: Point, objects: readonly StaticObject[], margin: number): boolean => {
+const isHidden = (point: Point, objects: readonly StaticObject[], margin: number): boolean => {
   for (const shape of tallShapes(objects)) {
     const x = point.x - shape.x
     const y = point.y - shape.y
@@ -71,7 +71,7 @@ export const isBlocked = (
 const HIDDEN_STEP = 5
 
 export const isSegmentFreeStatic = (
-    from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: NavigationOptions = {},
+  from: Point, to: Point, objects: readonly StaticObject[], margin: number, options: NavigationOptions = {},
 ): boolean => {
   const map = options.terrainMap ?? EMPTY_TERRAIN
   const area = squareFootprint(from, margin)

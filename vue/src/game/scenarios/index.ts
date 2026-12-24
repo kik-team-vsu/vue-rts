@@ -3,7 +3,7 @@ import { BASE } from './base'
 import { BATTLE } from './battle'
 import { FOUR_NATIONS } from './four-nations'
 import { DUEL } from './duel'
-import { THREE_SIDES } from '@/game/scenarios/three-sides'
+import { THREE_SIDES } from './three-sides'
 import { customScenarios } from './custom'
 import type { Scenario } from '@/game/types'
 

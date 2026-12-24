@@ -5,33 +5,28 @@ import { MINING_RANGE, canMine, carryCapacity, isDeposit, nearestWarehouse, reso
 import { REPATH_SECONDS, clampUnitTarget } from '@/game/movement'
 import { isInsideFootprint, unitFootprint } from '@/game/spatial'
 
-
-const MUTATIONS = {
-  ADD: 'ADD',
-  REMOVE: 'REMOVE',
-  REMOVE_BY_ACTOR: 'REMOVE_BY_ACTOR',
-  CLEAR: 'CLEAR',
-  SET_STARTED: 'SET_STARTED',
-  SET_STATUS: 'SET_STATUS',
-  SET_NEXT: 'SET_NEXT',
-  SET_TARGET: 'SET_TARGET',
-  SET_EVENT_TARGET: 'SET_EVENT_TARGET',
-  RESTORE: 'RESTORE',
-}
-
-const EVENT_STATUS = {
-  ACTIVE: 'active',
-  WAITING: 'waiting',
-}
-
 const FORMATION_STEP = 40
-
 const ROUTES_PER_TICK = 4
 
 const samePoint = (a, b) => !!a && a.x === b.x && a.y === b.y
 
 const orderedUnits = (rootGetters, actorIds) => !rootGetters['game/isRunning'] ? []
   : actorIds.map((id) => rootGetters['world/getById'](id)).filter((unit) => unit && unit.type in UNIT_TYPES)
+
+const findClickTarget = (rootGetters, point, objectId) => {
+  const objects = rootGetters['world/getObjects']
+  const isUnitVisible = rootGetters['fog/isUnitVisible']
+  const isObjectKnown = rootGetters['fog/isObjectKnown']
+  const isUnderCursor = (unit) => Math.abs(unit.position.x - point.x) < CLICK_RADIUS && Math.abs(unit.position.y - point.y) < CLICK_RADIUS
+  return rootGetters['world/getUnits'].find((u) => isUnitVisible(u) && isUnderCursor(u)) ??
+    objects.find((o) => o.id === objectId && isDeposit(o) && isObjectKnown(o)) ??
+    objects.find((o) => (isAttackableBuilding(o) || isDeposit(o)) && isObjectKnown(o) && isInsideFootprint(o, point))
+}
+
+const stopAttacking = (commit, unitId) => {
+  commit('world/STOP_UNIT', unitId, { root: true })
+  commit('world/STOP_ATTACK', unitId, { root: true })
+}
 
 const formationTargets = (units, point) => {
   const columns = Math.ceil(Math.sqrt(units.length))
@@ -54,9 +49,8 @@ export default {
     nextId: 1,
   }),
   getters: {
-    getActive: (state) => state.list.filter((e) => e.status === EVENT_STATUS.ACTIVE),
-    getCurrent: (state) => (actorId) =>
-      state.list.find((e) => e.actorId === actorId && e.status === EVENT_STATUS.ACTIVE) ?? null,
+    getActive: (state) => state.list.filter((e) => e.status === 'active'),
+    getCurrent: (state) => (actorId) => state.list.find((e) => e.actorId === actorId && e.status === 'active') ?? null,
     getByActor: (state) => (actorId) => {
       const events = state.list.filter((e) => e.actorId === actorId)
       const byId = new Map(events.map((e) => [e.id, e]))
@@ -71,72 +65,42 @@ export default {
     },
   },
   mutations: {
-    [MUTATIONS.ADD]: (state, event) => {
+    ADD: (state, event) => {
       state.list.push({ ...event, id: state.nextId })
       state.nextId++
     },
-    [MUTATIONS.REMOVE]: (state, id) => {
+    UPDATE: (state, { id, ...changes }) => {
+      const event = state.list.find((e) => e.id === id)
+      if (event) {
+        Object.assign(event, changes)
+      }
+    },
+    REMOVE: (state, id) => {
       state.list = state.list.filter((e) => e.id !== id)
     },
-    [MUTATIONS.REMOVE_BY_ACTOR]: (state, actorId) => {
+    REMOVE_BY_ACTOR: (state, actorId) => {
       state.list = state.list.filter((e) => e.actorId !== actorId)
     },
-    [MUTATIONS.CLEAR]: (state) => {
+    CLEAR: (state) => {
       state.list = []
     },
-    [MUTATIONS.SET_STATUS]: (state, { id, status }) => {
-      const event = state.list.find((e) => e.id === id)
-      if (event) {
-        event.status = status
-      }
-    },
-    [MUTATIONS.SET_NEXT]: (state, { id, nextId }) => {
-      const event = state.list.find((e) => e.id === id)
-      if (event) {
-        event.nextId = nextId
-      }
-    },
-    [MUTATIONS.SET_TARGET]: (state, { id, target }) => {
-      const event = state.list.find((e) => e.id === id)
-      if (event) {
-        event.target = target
-        event.started = false
-      }
-    },
-    [MUTATIONS.SET_STARTED]: (state, id) => {
-      const event = state.list.find((e) => e.id === id)
-      if (event) {
-        event.started = true
-      }
-    },
-    [MUTATIONS.SET_EVENT_TARGET]: (state, { id, target }) => {
-      const event = state.list.find((e) => e.id === id)
-      if (event) {
-        event.target = target
-      }
-    },
-    [MUTATIONS.RESTORE]: (state, saved) => {
-      state.list = saved.list
-      state.nextId = saved.nextId
-    },
+    RESTORE: (state, saved) => Object.assign(state, saved),
   },
   actions: {
     stopAlliedAttacks: ({ state, rootGetters, commit, dispatch }) => {
-      const attacks = state.list.filter((event) => event.type === 'attack')
-      for (const event of attacks) {
+      for (const event of state.list.filter((e) => e.type === 'attack')) {
         const unit = rootGetters['world/getById'](event.actorId)
         const target = rootGetters['world/getById'](event.targetId)
         if (unit && target && rootGetters['nations/areAllies'](unit.group, target.group)) {
-          if (event.status === EVENT_STATUS.ACTIVE) {
-            commit('world/STOP_UNIT', unit.id, { root: true })
-            commit('world/STOP_ATTACK', unit.id, { root: true })
+          if (event.status === 'active') {
+            stopAttacking(commit, unit.id)
             dispatch('complete', event.id)
           } else {
             const previous = state.list.find((item) => item.nextId === event.id)
             if (previous) {
-              commit(MUTATIONS.SET_NEXT, { id: previous.id, nextId: event.nextId })
+              commit('UPDATE', { id: previous.id, nextId: event.nextId })
             }
-            commit(MUTATIONS.REMOVE, event.id)
+            commit('REMOVE', event.id)
           }
         }
       }
@@ -144,14 +108,13 @@ export default {
     create: ({ state, commit, getters }, { type, actorId, target = null, targetId = null, append = false }) => {
       const id = state.nextId
       if (!append) {
-        commit(MUTATIONS.REMOVE_BY_ACTOR, actorId)
+        commit('REMOVE_BY_ACTOR', actorId)
       }
       const queue = append ? getters.getByActor(actorId) : []
       const last = queue[queue.length - 1]
-      const status = last ? EVENT_STATUS.WAITING : EVENT_STATUS.ACTIVE
-      commit(MUTATIONS.ADD, { type, actorId, target, targetId, status, started: false, nextId: null })
+      commit('ADD', { type, actorId, target, targetId, status: last ? 'waiting' : 'active', started: false, nextId: null })
       if (last) {
-        commit(MUTATIONS.SET_NEXT, { id: last.id, nextId: id })
+        commit('UPDATE', { id: last.id, nextId: id })
       }
       return id
     },
@@ -165,7 +128,7 @@ export default {
         const queue = getters.getByActor(unit.id)
         const last = queue[queue.length - 1]
         if (last?.type === 'move') {
-          commit(MUTATIONS.SET_TARGET, { id: last.id, target: targets[index] })
+          commit('UPDATE', { id: last.id, target: targets[index], started: false })
         } else {
           dispatch('create', { type: 'move', actorId: unit.id, target: targets[index], append: true })
         }
@@ -177,34 +140,17 @@ export default {
       if (!units.length) {
         return
       }
-      const objects = rootGetters['world/getObjects']
-      const isTarget = (object) => isAttackableBuilding(object) || isDeposit(object)
-      const isUnitVisible = rootGetters['fog/isUnitVisible']
-      const isObjectKnown = rootGetters['fog/isObjectKnown']
-      const clickedUnit = rootGetters['world/getUnits'].find((u) => isUnitVisible(u) &&
-        Math.abs(u.position.x - point.x) < CLICK_RADIUS && Math.abs(u.position.y - point.y) < CLICK_RADIUS)
-      const clickedObject = clickedUnit ? null
-        : objects.find((o) => o.id === objectId && isDeposit(o) && isObjectKnown(o)) ??
-          objects.find((o) => isTarget(o) && isObjectKnown(o) && isInsideFootprint(o, point))
-      const clickedTarget = clickedUnit ?? clickedObject
-
-      const attackers = clickedTarget && !isDeposit(clickedTarget)
-        ? units.filter((unit) => rootGetters['nations/areEnemies'](unit.group, clickedTarget.group))
-        : []
-      const miners = isDeposit(clickedObject) ? units.filter((unit) => canMine(unit)) : []
-      const movers = units.filter((unit) => !attackers.includes(unit) && !miners.includes(unit))
-      attackers.forEach((unit) => {
-        dispatch('create', { type: 'attack', actorId: unit.id, target: { ...clickedTarget.position }, targetId: clickedTarget.id, append })
+      const target = findClickTarget(rootGetters, point, objectId)
+      const mining = isDeposit(target)
+      const canAct = (unit) => mining ? canMine(unit) : rootGetters['nations/areEnemies'](unit.group, target.group)
+      const actors = target ? units.filter(canAct) : []
+      const movers = units.filter((unit) => !actors.includes(unit))
+      actors.forEach((unit) => {
+        dispatch('create', { type: mining ? 'mining' : 'attack', actorId: unit.id, target: { ...target.position }, targetId: target.id, append })
       })
-      miners.forEach((unit) => {
-        dispatch('create', { type: 'mining', actorId: unit.id, target: { ...clickedObject.position }, targetId: clickedObject.id, append })
+      formationTargets(movers, point).forEach((goal, index) => {
+        dispatch('create', { type: 'move', actorId: movers[index].id, target: goal, append })
       })
-      if (movers.length) {
-        const targets = formationTargets(movers, point)
-        movers.forEach((unit, index) => {
-          dispatch('create', { type: 'move', actorId: unit.id, target: targets[index], append })
-        })
-      }
       dispatch('startPending')
     },
     updateAutoAttack: ({ state, dispatch, rootGetters }) => {
@@ -221,20 +167,17 @@ export default {
     },
     startPending: ({ getters, commit, dispatch, rootGetters }) => {
       const reserved = []
-      const pending = getters.getActive.filter((e) => !e.started)
-      for (const event of pending.slice(0, ROUTES_PER_TICK)) {
+      for (const event of getters.getActive.filter((e) => !e.started).slice(0, ROUTES_PER_TICK)) {
         const unit = rootGetters['world/getById'](event.actorId)
         const target = rootGetters['world/getById'](event.targetId)
-        if (event.type === 'attack' && (!unit || !target ||
-            !rootGetters['nations/areEnemies'](unit.group, target.group))) {
-          commit('world/STOP_UNIT', event.actorId, { root: true })
-          commit('world/STOP_ATTACK', event.actorId, { root: true })
+        if (event.type === 'attack' && (!unit || !target || !rootGetters['nations/areEnemies'](unit.group, target.group))) {
+          stopAttacking(commit, event.actorId)
           dispatch('complete', event.id)
         } else {
           commit('world/SET_UNIT_TARGET', {
             id: event.actorId, target: event.target, targetId: event.targetId, isAttacking: event.type === 'attack', reserved,
           }, { root: true })
-          commit(MUTATIONS.SET_STARTED, event.id)
+          commit('UPDATE', { id: event.id, started: true })
           if (unit?.target) {
             reserved.push({ ...unitFootprint(unit), position: unit.target })
           }
@@ -247,11 +190,9 @@ export default {
         const target = rootGetters['world/getById'](event.targetId)
         const isUnitTarget = !!target && target.type in UNIT_TYPES
         const isBuildingTarget = !!target && isAttackableBuilding(target)
-        if (!unit || !(isUnitTarget || isBuildingTarget) ||
-            !rootGetters['nations/areEnemies'](unit.group, target.group)) {
+        if (!unit || !(isUnitTarget || isBuildingTarget) || !rootGetters['nations/areEnemies'](unit.group, target.group)) {
           if (unit) {
-            commit('world/STOP_UNIT', unit.id, { root: true })
-            commit('world/STOP_ATTACK', unit.id, { root: true })
+            stopAttacking(commit, unit.id)
           }
           dispatch('complete', event.id)
         } else {
@@ -265,12 +206,9 @@ export default {
             const stats = UNIT_TYPES[unit.type]
             commit('world/APPLY_DAMAGE', { targetId: target.id, damage: stats.strength * stats.attackSpeed * secondsPassed }, { root: true })
             commit('stats/NOTE_HIT', { targetId: target.id, group: unit.group }, { root: true })
-          } else {
-            const goal = event.target
-            if (!goal || Math.hypot(target.position.x - goal.x, target.position.y - goal.y) > ATTACK_RANGE) {
-              commit(MUTATIONS.SET_EVENT_TARGET, { id: event.id, target: { ...target.position } })
-              commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...target.position }, targetId: target.id, isAttacking: true }, { root: true })
-            }
+          } else if (!event.target || Math.hypot(target.position.x - event.target.x, target.position.y - event.target.y) > ATTACK_RANGE) {
+            commit('UPDATE', { id: event.id, target: { ...target.position } })
+            commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...target.position }, targetId: target.id, isAttacking: true }, { root: true })
           }
         }
       }
@@ -291,45 +229,33 @@ export default {
           const delivering = unit.cargo > 0 &&
             (depleted || unit.cargo >= carryCapacity(unit) || unit.cargoType !== resourceOf(deposit))
           const goal = delivering ? nearestWarehouse(objects, unit, isBuilt) : deposit
-          if (!goal) {
+          if (!goal || distanceToBuilding(unit, goal) <= MINING_RANGE) {
             if (unit.target) {
               commit('world/STOP_UNIT', unit.id, { root: true })
             }
-            commit('world/STOP_MINING', unit.id, { root: true })
-          } else if (distanceToBuilding(unit, goal) <= MINING_RANGE) {
-            if (unit.target) {
-              commit('world/STOP_UNIT', unit.id, { root: true })
-            }
-            if (delivering) {
+            if (!goal) {
+              commit('world/STOP_MINING', unit.id, { root: true })
+            } else if (delivering) {
               commit('world/STORE_CARGO', unit.id, { root: true })
             } else {
               commit('world/MINE_RESOURCE', { unitId: unit.id, depositId: deposit.id, secondsPassed }, { root: true })
             }
-          } else {
-            const changed = !samePoint(event.target, goal.position)
-            if (changed) {
-              commit(MUTATIONS.SET_EVENT_TARGET, { id: event.id, target: { ...goal.position } })
+          } else if (!samePoint(event.target, goal.position)) {
+            commit('UPDATE', { id: event.id, target: { ...goal.position } })
+            commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...goal.position } }, { root: true })
+          } else if (!unit.target) {
+            commit('world/WAIT_UNIT', { id: unit.id, secondsPassed }, { root: true })
+            if ((unit.blockedFor ?? 0) + secondsPassed >= REPATH_SECONDS) {
               commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...goal.position } }, { root: true })
-            } else if (!unit.target) {
-              commit('world/WAIT_UNIT', { id: unit.id, secondsPassed }, { root: true })
-              if ((unit.blockedFor ?? 0) + secondsPassed >= REPATH_SECONDS) {
-                commit('world/SET_UNIT_TARGET', { id: unit.id, target: { ...goal.position } }, { root: true })
-              }
             }
           }
         }
       }
     },
     finishArrived: ({ getters, dispatch, rootGetters }) => {
-      let finished = false
-      for (const event of getters.getActive.filter((e) => e.type === 'move' && e.started)) {
-        const unit = rootGetters['world/getById'](event.actorId)
-        if (!unit || !unit.target) {
-          dispatch('complete', event.id)
-          finished = true
-        }
-      }
-      if (finished) {
+      const arrived = getters.getActive.filter((e) => e.type === 'move' && e.started && !rootGetters['world/getById'](e.actorId)?.target)
+      arrived.forEach((event) => dispatch('complete', event.id))
+      if (arrived.length) {
         dispatch('startPending')
       }
     },
@@ -338,12 +264,12 @@ export default {
       if (!event) {
         return
       }
-      commit(MUTATIONS.REMOVE, id)
+      commit('REMOVE', id)
       if (event.nextId !== null) {
-        commit(MUTATIONS.SET_STATUS, { id: event.nextId, status: EVENT_STATUS.ACTIVE })
+        commit('UPDATE', { id: event.nextId, status: 'active' })
       }
     },
-    cancelActor: ({ commit }, actorId) => commit(MUTATIONS.REMOVE_BY_ACTOR, actorId),
-    clear: ({ commit }) => commit(MUTATIONS.CLEAR),
+    cancelActor: ({ commit }, actorId) => commit('REMOVE_BY_ACTOR', actorId),
+    clear: ({ commit }) => commit('CLEAR'),
   },
 }

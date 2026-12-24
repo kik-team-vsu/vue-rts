@@ -12,6 +12,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import { MAP } from '@/game/config'
+import { boxStyle } from '@/game/coords'
 import { FOG_COLS, FOG_ROWS, paintFogImage } from '@/game/fog'
 
 const store = useStore()
@@ -25,10 +26,7 @@ const style = computed(() => {
   const dx = Math.max(0, (MAP.width - cols * MAP.cell) / 2)
   const dy = Math.max(0, (MAP.height - rows * MAP.cell) / 2)
   return {
-    left: -MAP.width / 2 + 'px',
-    top: -MAP.height / 2 + 'px',
-    width: MAP.width + 'px',
-    height: MAP.height + 'px',
+    ...boxStyle(-MAP.width / 2, -MAP.height / 2, MAP.width, MAP.height),
     clipPath: dx || dy ? `inset(${dy}px ${dx}px)` : undefined,
   }
 })

@@ -6,10 +6,9 @@ import store from './store'
 import { router, ROUTES } from '@/router/index.js'
 
 const routes = {
-  install(app, options) {
-    console.log(ROUTES)
+  install: (app) => {
     app.config.globalProperties.$routes = ROUTES
-  }
+  },
 }
 
 createApp(App)

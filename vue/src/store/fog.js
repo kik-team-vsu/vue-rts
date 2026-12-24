@@ -3,14 +3,6 @@ import { OBJECT_TYPES, PLAYER_GROUP, UNIT_TYPES } from '@/game/config'
 import { createFogGrid, isAreaExplored, isAreaVisible, updateFogGrid, updateMemory } from '@/game/fog'
 import { staticFootprint, unitFootprint } from '@/game/spatial'
 
-const MUTATIONS = {
-  RESET: 'RESET',
-  UPDATE: 'UPDATE',
-  SET_ENABLED: 'SET_ENABLED',
-  SET_VIEWER: 'SET_VIEWER',
-  RESTORE: 'RESTORE',
-}
-
 const ensure = (items, group, create) => {
   if (!items[group]) {
     items[group] = create()
@@ -65,27 +57,18 @@ export default {
       if (!getters.isActive) {
         return objects
       }
-      const viewer = state.viewer
-      const grid = state.grids[viewer]
-      const memory = state.memory[viewer]
-      const result = []
-      const shown = new Set()
-      for (const object of objects) {
-        if (object.group === viewer || (grid && isAreaVisible(grid, staticFootprint(object)))) {
-          result.push(object)
-          shown.add(object.id)
-        }
-      }
-      for (const [id, snapshot] of memory ?? []) {
-        if (!shown.has(id)) {
-          result.push(snapshot)
-        }
-      }
-      return result
+      const grid = state.grids[state.viewer]
+      const shown = objects.filter((object) =>
+        object.group === state.viewer || (grid && isAreaVisible(grid, staticFootprint(object))))
+      const shownIds = new Set(shown.map((object) => object.id))
+      const remembered = [...state.memory[state.viewer] ?? []]
+        .filter(([id]) => !shownIds.has(id))
+        .map(([, snapshot]) => snapshot)
+      return [...shown, ...remembered]
     },
   },
   mutations: {
-    [MUTATIONS.RESET]: (state, groups) => {
+    RESET: (state, groups) => {
       state.grids = markRaw({})
       state.memory = markRaw({})
       groups.forEach((group) => ensure(state.grids, group, createFogGrid))
@@ -94,31 +77,28 @@ export default {
       }
       state.version++
     },
-    [MUTATIONS.UPDATE]: (state, { objects, units, constructions }) => {
+    UPDATE: (state, { objects, units, constructions }) => {
       const building = new Set(constructions.map((job) => job.objectId))
-      const sources = new Map()
+      const sources = {}
       for (const item of [...objects, ...units]) {
         if (item.group > 0) {
-          if (!sources.has(item.group)) {
-            sources.set(item.group, [])
-          }
-          sources.get(item.group).push(item)
+          ensure(sources, item.group, () => []).push(item)
         }
       }
-      for (const group of new Set([...Object.keys(state.grids).map(Number), ...sources.keys()])) {
+      for (const group of new Set([...Object.keys(state.grids), ...Object.keys(sources)].map(Number))) {
         const grid = ensure(state.grids, group, createFogGrid)
-        updateFogGrid(grid, sources.get(group) ?? [])
+        updateFogGrid(grid, sources[group] ?? [])
         updateMemory(ensure(state.memory, group, () => new Map()), grid, objects, staticFootprint, (object) => building.has(object.id))
       }
       state.version++
     },
-    [MUTATIONS.SET_ENABLED]: (state, enabled) => {
+    SET_ENABLED: (state, enabled) => {
       state.enabled = enabled
     },
-    [MUTATIONS.SET_VIEWER]: (state, group) => {
+    SET_VIEWER: (state, group) => {
       state.viewer = group
     },
-    [MUTATIONS.RESTORE]: (state, saved) => {
+    RESTORE: (state, saved) => {
       state.enabled = saved.enabled
       state.viewer = saved.viewer
       state.version = saved.version
@@ -128,13 +108,13 @@ export default {
   },
   actions: {
     reset: ({ commit, dispatch, rootGetters }) => {
-      commit(MUTATIONS.RESET, rootGetters['world/getAliveGroups'])
+      commit('RESET', rootGetters['world/getAliveGroups'])
       dispatch('update')
       dispatch('focusViewer')
     },
     update: ({ getters, commit, dispatch, rootState, rootGetters }) => {
       const world = rootState.world
-      commit(MUTATIONS.UPDATE, {
+      commit('UPDATE', {
         objects: toRaw(world.objects),
         units: toRaw(world.units),
         constructions: toRaw(world.constructions),
@@ -153,20 +133,19 @@ export default {
       }
     },
     setEnabled: ({ commit }, enabled) => {
-      commit(MUTATIONS.SET_ENABLED, !!enabled)
+      commit('SET_ENABLED', !!enabled)
     },
     setViewer: ({ state, commit, dispatch }, group) => {
       if (!Number.isInteger(group) || group <= 0 || group === state.viewer) {
         return
       }
-      commit(MUTATIONS.SET_VIEWER, group)
+      commit('SET_VIEWER', group)
       dispatch('selection/clear', null, { root: true })
       dispatch('focusViewer')
     },
     focusViewer: ({ state, dispatch, rootState }) => {
-      const own = rootState.world.objects.filter((o) => o.group === state.viewer)
       const size = (o) => OBJECT_TYPES[o.type]?.width ?? 0
-      const base = own.sort((a, b) => size(b) - size(a))[0] ??
+      const base = rootState.world.objects.filter((o) => o.group === state.viewer).sort((a, b) => size(b) - size(a))[0] ??
         rootState.world.units.find((u) => u.group === state.viewer)
       if (base) {
         dispatch('camera/centerOn', base.position, { root: true })

@@ -12,6 +12,9 @@ const margin = (unit: Unit) => unitFootprint(unit).halfWidth
 
 const terrainOf = (unit: Unit) => UNIT_TYPES[unit.type].terrain
 
+export const facingTo = (unit: Unit, angle: number): number =>
+  UNIT_TYPES[unit.type].shape === 'boat' ? angle : snapTo8Directions(angle)
+
 const navigationOptions = (world: CollisionWorld, unit: Unit) => ({
   units: world.units,
   ignoreId: unit.id,
@@ -40,7 +43,7 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
     let budget = UNIT_TYPES[unit.type].speedPxPerSecond * seconds
     const options = navigationOptions(world, unit)
     if (!unit.path?.length) {
-      unit.path = [unit.target]
+      unit.path = [unit.target!]
     }
     while (budget > 0 && unit.path?.length) {
       const waypoint = unit.path[0]
@@ -55,7 +58,7 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
       if (!isSegmentFree(unit.position, next, world.objects, margin(unit), options)) {
         unit.blockedFor = (unit.blockedFor ?? 0) + seconds
         if (unit.blockedFor >= REPATH_SECONDS) {
-          const path = findPath(unit.position, unit.target, world.objects, margin(unit), { ...options, allowPartial: false })
+          const path = findPath(unit.position, unit.target!, world.objects, margin(unit), { ...options, allowPartial: false })
           unit.path = path.length ? path : null
           if (path.length) {
             unit.target = path[path.length - 1]
@@ -63,12 +66,10 @@ export const advanceUnits = (world: CollisionWorld, secondsPassed: number) => {
           unit.blockedFor = 0
         }
         budget = 0
-      }
-      else {
+      } else {
         unit.position = { ...next }
         if (distance > 0) {
-          const rawAngle = Math.atan2(dy, dx)
-          unit.facing = UNIT_TYPES[unit.type].shape === 'boat' ? rawAngle : snapTo8Directions(rawAngle)
+          unit.facing = facingTo(unit, Math.atan2(dy, dx))
         }
         unit.blockedFor = 0
         budget -= step

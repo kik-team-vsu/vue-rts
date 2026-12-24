@@ -1,20 +1,15 @@
-import { MAP, OBJECT_TYPES } from './config'
-import { staticFootprint } from './spatial'
+import { MAP } from './config'
+import { cellsAround, isPassable, someCellUnder, staticFootprint } from './spatial'
 import type { Footprint } from './spatial'
 import type { StaticObject, TerrainType, TerrainZone } from './types'
 
+const DEFAULT_TERRAIN_COLS = MAP.width / MAP.cell
+const DEFAULT_TERRAIN_ROWS = MAP.height / MAP.cell
+const TERRAIN_INSET = 4
 
-export const DEFAULT_TERRAIN_COLS = MAP.width / MAP.cell
-export const DEFAULT_TERRAIN_ROWS = MAP.height / MAP.cell
-
-export const CELL_LAND = 0
+const CELL_LAND = 0
 export const CELL_SAND = 1
 export const CELL_WATER = 2
-
-const isWaterCell = (cell: number): boolean => cell === CELL_WATER
-
-const terrainClassOfCell = (cell: number): TerrainType =>
-    isWaterCell(cell) ? 'water' : 'land'
 
 export interface TerrainMap {
   cols: number
@@ -26,76 +21,6 @@ export interface TerrainMap {
   key: string
 }
 
-const bridgeCache = new WeakMap<readonly StaticObject[], Footprint[]>()
-export const bridgesOf = (objects: readonly StaticObject[]): Footprint[] => {
-  let bridges = bridgeCache.get(objects)
-  if (!bridges) {
-    bridges = objects.filter((object) => OBJECT_TYPES[object.type]?.passable).map(staticFootprint)
-    bridgeCache.set(objects, bridges)
-  }
-  return bridges
-}
-
-const isOnBridgeXY = (x: number, y: number, bridges: readonly Footprint[]): boolean =>
-    bridges.some((area) =>
-        Math.abs(x - area.position.x) <= area.halfWidth &&
-        Math.abs(y - area.position.y) <= area.halfHeight)
-
-const paintZone = (cells: Uint8Array, cols: number, rows: number, zone: TerrainZone, code: number) => {
-  const minCol = Math.max(0, zone.col)
-  const maxCol = Math.min(cols - 1, zone.col + zone.cols - 1)
-  const minRow = Math.max(0, zone.row)
-  const maxRow = Math.min(rows - 1, zone.row + zone.rows - 1)
-  for (let row = minRow; row <= maxRow; row++) {
-    cells.fill(code, row * cols + minCol, row * cols + maxCol + 1)
-  }
-}
-
-export const buildTerrainMap = (
-    zones: readonly TerrainZone[],
-    cols: number = DEFAULT_TERRAIN_COLS,
-    rows: number = DEFAULT_TERRAIN_ROWS,
-): TerrainMap => {
-  const cells = new Uint8Array(cols * rows)
-  for (const zone of zones) {
-    paintZone(cells, cols, rows, zone, CELL_WATER)
-  }
-  const water: number[] = []
-  for (let i = 0; i < cells.length; i++) {
-    if (isWaterCell(cells[i])) {
-      water.push(i)
-    }
-  }
-  for (const i of water) {
-    const col = i % cols
-    const row = (i - col) / cols
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const nextCol = col + dx
-        const nextRow = row + dy
-        if (nextCol >= 0 && nextCol < cols && nextRow >= 0 && nextRow < rows) {
-          const j = nextRow * cols + nextCol
-          if (cells[j] === CELL_LAND) {
-            cells[j] = CELL_SAND
-          }
-        }
-      }
-    }
-  }
-  const hasSolid = cells.some(isWaterCell)
-  return {
-    cols,
-    rows,
-    width: cols * MAP.cell,
-    height: rows * MAP.cell,
-    cells,
-    hasSolid,
-    key: `${cols}x${rows}|` + zones.map((zone) => `${zone.type}:${zone.col},${zone.row},${zone.cols},${zone.rows}`).join('|'),
-  }
-}
-
-export const EMPTY_TERRAIN: TerrainMap = buildTerrainMap([])
-
 export interface TerrainRect {
   code: number
   col: number
@@ -103,6 +28,66 @@ export interface TerrainRect {
   cols: number
   rows: number
 }
+
+const isWaterCell = (cell: number): boolean => cell === CELL_WATER
+
+const terrainClassOfCell = (cell: number): TerrainType => (isWaterCell(cell) ? 'water' : 'land')
+
+const bridgeCache = new WeakMap<readonly StaticObject[], Footprint[]>()
+export const bridgesOf = (objects: readonly StaticObject[]): Footprint[] => {
+  let bridges = bridgeCache.get(objects)
+  if (!bridges) {
+    bridges = objects.filter(isPassable).map(staticFootprint)
+    bridgeCache.set(objects, bridges)
+  }
+  return bridges
+}
+
+const isOnBridgeXY = (x: number, y: number, bridges: readonly Footprint[]): boolean =>
+  bridges.some((area) =>
+    Math.abs(x - area.position.x) <= area.halfWidth &&
+    Math.abs(y - area.position.y) <= area.halfHeight)
+
+const paintWater = (cells: Uint8Array, cols: number, rows: number, zone: TerrainZone) => {
+  const minCol = Math.max(0, zone.col)
+  const maxCol = Math.min(cols - 1, zone.col + zone.cols - 1)
+  const minRow = Math.max(0, zone.row)
+  const maxRow = Math.min(rows - 1, zone.row + zone.rows - 1)
+  for (let row = minRow; row <= maxRow; row++) {
+    cells.fill(CELL_WATER, row * cols + minCol, row * cols + maxCol + 1)
+  }
+}
+
+export const buildTerrainMap = (
+  zones: readonly TerrainZone[],
+  cols: number = DEFAULT_TERRAIN_COLS,
+  rows: number = DEFAULT_TERRAIN_ROWS,
+): TerrainMap => {
+  const cells = new Uint8Array(cols * rows)
+  for (const zone of zones) {
+    paintWater(cells, cols, rows, zone)
+  }
+  cells.forEach((cell, index) => {
+    if (isWaterCell(cell)) {
+      for (const next of cellsAround(index, cols, rows)) {
+        if (cells[next] === CELL_LAND) {
+          cells[next] = CELL_SAND
+        }
+      }
+    }
+  })
+  return {
+    cols,
+    rows,
+    width: cols * MAP.cell,
+    height: rows * MAP.cell,
+    cells,
+    hasSolid: cells.some(isWaterCell),
+    key: `${cols}x${rows}|` + zones.map((zone) => `${zone.type}:${zone.col},${zone.row},${zone.cols},${zone.rows}`).join('|'),
+  }
+}
+
+export const EMPTY_TERRAIN: TerrainMap = buildTerrainMap([])
 
 export const terrainRects = (map: TerrainMap): TerrainRect[] => {
   const finished: TerrainRect[] = []
@@ -135,7 +120,7 @@ export const terrainRects = (map: TerrainMap): TerrainRect[] => {
       }
     }
   }
-  for (const rect of open.values()) finished.push(rect)
+  finished.push(...open.values())
   return finished
 }
 
@@ -148,28 +133,11 @@ const terrainCellAt = (map: TerrainMap, x: number, y: number): number => {
   return map.cells[row * map.cols + col]
 }
 
-export const hasSolidTerrainUnder = (map: TerrainMap | undefined, area: Footprint): boolean => {
-  if (!map?.hasSolid) {
-    return false
-  }
-  const minCol = Math.max(0, Math.floor((area.position.x - area.halfWidth + map.width / 2) / MAP.cell))
-  const maxCol = Math.min(map.cols - 1, Math.ceil((area.position.x + area.halfWidth + map.width / 2) / MAP.cell) - 1)
-  const minRow = Math.max(0, Math.floor((area.position.y - area.halfHeight + map.height / 2) / MAP.cell))
-  const maxRow = Math.min(map.rows - 1, Math.ceil((area.position.y + area.halfHeight + map.height / 2) / MAP.cell) - 1)
-  for (let row = minRow; row <= maxRow; row++) {
-    for (let col = minCol; col <= maxCol; col++) {
-      if (isWaterCell(map.cells[row * map.cols + col])) {
-        return true
-      }
-    }
-  }
-  return false
-}
-
-const TERRAIN_INSET = 4
+export const hasSolidTerrainUnder = (map: TerrainMap | undefined, area: Footprint): boolean =>
+  !!map?.hasSolid && someCellUnder(area, map, (index) => isWaterCell(map.cells[index]))
 
 export const isFootprintTerrainPassable = (
-    area: Footprint, map: TerrainMap, terrain?: TerrainType | 'both', bridges: readonly Footprint[] = [],
+  area: Footprint, map: TerrainMap, terrain?: TerrainType | 'both', bridges: readonly Footprint[] = [],
 ): boolean => {
   const dx = Math.max(0, area.halfWidth - TERRAIN_INSET)
   const dy = Math.max(0, area.halfHeight - TERRAIN_INSET)

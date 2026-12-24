@@ -1,6 +1,6 @@
 import { OBJECT_TYPES } from './config'
 import { ISO_SCALE } from './coords'
-import { isInsideMap, SEARCH_STEP, squareFootprint, staticFootprint } from './spatial'
+import { cellsAround, isInsideMap, isPassable, SEARCH_STEP, squareFootprint, staticFootprint } from './spatial'
 import type { Footprint } from './spatial'
 import { bridgesOf, EMPTY_TERRAIN, isFootprintTerrainPassable } from './terrain'
 import type { TerrainMap } from './terrain'
@@ -8,7 +8,7 @@ import type { Point, StaticObject, TerrainType } from './types'
 
 const EDGE_PAD = SEARCH_STEP * Math.SQRT1_2 + 1
 
-export interface NavigationGrid {
+interface NavigationGrid {
   cols: number
   rows: number
   width: number
@@ -64,37 +64,31 @@ const paintHidden = (grid: NavigationGrid, hidden: Uint8Array, near: Uint8Array,
   const steps = Math.ceil(height / (SEARCH_STEP / 2))
   for (let i = 0; i <= steps; i++) {
     const shift = height * i / steps
-    const position = { x: object.position.x - shift, y: object.position.y - shift }
-    paint(grid, hidden, position, type.width / 2 + margin, type.height / 2 + margin)
-    paint(grid, near, position, type.width / 2 + margin + EDGE_PAD, type.height / 2 + margin + EDGE_PAD)
+    paintArea(grid, hidden, near, {
+      position: { x: object.position.x - shift, y: object.position.y - shift },
+      halfWidth: type.width / 2,
+      halfHeight: type.height / 2,
+    }, margin)
   }
 }
 
 const labelComponents = (grid: NavigationGrid) => {
   const { blocked, hidden, component, cols, rows } = grid
+  const isFree = (cell: number) => !blocked[cell] && !hidden[cell] && component[cell] === -1
   component.fill(-1)
   const queue = new Int32Array(cols * rows)
   let next = 0
   for (let start = 0; start < component.length; start++) {
-    if (!blocked[start] && !hidden[start] && component[start] === -1) {
+    if (isFree(start)) {
       let head = 0
       let tail = 0
       queue[tail++] = start
       component[start] = next
       while (head < tail) {
-        const cell = queue[head++]
-        const col = cell % cols
-        const row = (cell - col) / cols
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            const nextCol = col + dx
-            const nextRow = row + dy
-            const nextCell = nextRow * cols + nextCol
-            if (nextCol >= 0 && nextCol < cols && nextRow >= 0 && nextRow < rows &&
-                !blocked[nextCell] && !hidden[nextCell] && component[nextCell] === -1) {
-              component[nextCell] = next
-              queue[tail++] = nextCell
-            }
+        for (const cell of cellsAround(queue[head++], cols, rows)) {
+          if (isFree(cell)) {
+            component[cell] = next
+            queue[tail++] = cell
           }
         }
       }
@@ -104,7 +98,7 @@ const labelComponents = (grid: NavigationGrid) => {
 }
 
 const buildGrid = (
-    objects: readonly StaticObject[], margin: number, terrain: TerrainType | 'both' | undefined, map: TerrainMap,
+  objects: readonly StaticObject[], margin: number, terrain: TerrainType | 'both' | undefined, map: TerrainMap,
 ): NavigationGrid => {
   const cols = Math.floor(map.width / SEARCH_STEP) + 1
   const rows = Math.floor(map.height / SEARCH_STEP) + 1
@@ -121,7 +115,7 @@ const buildGrid = (
     edge: new Uint8Array(size),
   }
   for (const object of objects) {
-    if (!OBJECT_TYPES[object.type]?.passable) {
+    if (!isPassable(object)) {
       paintArea(grid, grid.blocked, grid.near, staticFootprint(object), margin)
       paintHidden(grid, grid.hidden, grid.near, object, margin)
     }
@@ -130,8 +124,8 @@ const buildGrid = (
   for (let cell = 0; cell < size; cell++) {
     if (!grid.blocked[cell]) {
       const point = cellToPoint(grid, cell)
-      if (!isInsideMap(squareFootprint(point, margin), map) ||
-          !isFootprintTerrainPassable(squareFootprint(point, margin), map, terrain, bridges)) {
+      const area = squareFootprint(point, margin)
+      if (!isInsideMap(area, map) || !isFootprintTerrainPassable(area, map, terrain, bridges)) {
         grid.blocked[cell] = 1
         grid.near[cell] = 1
       } else if (!grid.near[cell] && map.hasSolid &&
@@ -145,14 +139,14 @@ const buildGrid = (
 }
 
 const signature = (objects: readonly StaticObject[], margin: number, terrain: string | undefined, map: TerrainMap) =>
-    `${margin}|${terrain}|${map.key}|` +
-    objects.map((o) => `${o.type},${o.position.x},${o.position.y}`).join(';')
+  `${margin}|${terrain}|${map.key}|` +
+  objects.map((o) => `${o.type},${o.position.x},${o.position.y}`).join(';')
 
 const GRID_CACHE_SIZE = 16
 const gridCache = new Map<string, NavigationGrid>()
 
 export const navigationGrid = (
-    objects: readonly StaticObject[], margin: number, terrain?: TerrainType | 'both', map: TerrainMap = EMPTY_TERRAIN,
+  objects: readonly StaticObject[], margin: number, terrain?: TerrainType | 'both', map: TerrainMap = EMPTY_TERRAIN,
 ): NavigationGrid => {
   const key = signature(objects, margin, terrain, map)
   let grid = gridCache.get(key)
@@ -173,7 +167,9 @@ export const withDynamicBlockers = (grid: NavigationGrid, blockers: readonly Foo
   }
   const blocked = grid.blocked.slice()
   const near = grid.near.slice()
-  for (const area of blockers) paintArea(grid, blocked, near, area, margin)
+  for (const area of blockers) {
+    paintArea(grid, blocked, near, area, margin)
+  }
   return { ...grid, blocked, near }
 }
 
@@ -190,17 +186,10 @@ export const nearestReachableCell = (grid: NavigationGrid, goalCell: number, com
   distances[goalCell] = 0
   while (head < tail) {
     const cell = queue[head++]
-    const col = cell % cols
-    const row = (cell - col) / cols
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const nextCol = col + dx
-        const nextRow = row + dy
-        const nextCell = nextRow * cols + nextCol
-        if (nextCol >= 0 && nextCol < cols && nextRow >= 0 && nextRow < rows && distances[nextCell] === -1) {
-          distances[nextCell] = distances[cell] + 1
-          queue[tail++] = nextCell
-        }
+    for (const next of cellsAround(cell, cols, rows)) {
+      if (distances[next] === -1) {
+        distances[next] = distances[cell] + 1
+        queue[tail++] = next
       }
     }
   }
@@ -224,20 +213,5 @@ export const componentAt = (grid: NavigationGrid, point: Point): number => {
   if (grid.component[cell] >= 0) {
     return grid.component[cell]
   }
-  const { cols, rows } = grid
-  const col = cell % cols
-  const row = (cell - col) / cols
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const nextCol = col + dx
-      const nextRow = row + dy
-      if (nextCol >= 0 && nextCol < cols && nextRow >= 0 && nextRow < rows) {
-        const component = grid.component[nextRow * cols + nextCol]
-        if (component >= 0) {
-          return component
-        }
-      }
-    }
-  }
-  return -1
+  return cellsAround(cell, grid.cols, grid.rows).map((next) => grid.component[next]).find((component) => component >= 0) ?? -1
 }

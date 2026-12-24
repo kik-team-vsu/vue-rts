@@ -38,11 +38,10 @@ const nationColor = (group: number): string => store.getters['nations/getColor']
   &__cell {
     padding: 4px 10px;
     text-align: center;
-  }
 
-  &__cell--header {
-    font-weight: normal;
-    opacity: 0.7;
+    &--header {
+      opacity: 0.7;
+    }
   }
 }
 </style>

@@ -1,7 +1,7 @@
 import { MAP, OBJECT_TYPES } from './config'
 import { isAreaFree, isInsideMap, overlaps, staticFootprint } from './spatial'
 import type { CollisionWorld, Footprint } from './spatial'
-import { hasSolidTerrainUnder } from './terrain'
+import { bridgesOf, hasSolidTerrainUnder } from './terrain'
 import type { BuildingType, Point } from './types'
 
 export interface BuildingPlacement {
@@ -25,9 +25,7 @@ export const getBuildingError = (world: CollisionWorld, area: Footprint): string
   if (hasSolidTerrainUnder(world.terrainMap, area)) {
     return 'Неподходящая местность'
   }
-  const onBridge = world.objects.some((object) =>
-    OBJECT_TYPES[object.type]?.passable && overlaps(area, staticFootprint(object)))
-  if (onBridge || !isAreaFree(world, area)) {
+  if (bridgesOf(world.objects).some((bridge) => overlaps(area, bridge)) || !isAreaFree(world, area)) {
     return 'Место занято'
   }
   return ''

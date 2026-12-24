@@ -1,13 +1,13 @@
 <template>
   <div class="market-panel">
-    <div class="market-panel__title">Рынок · комиссия {{ feePercent }}%</div>
+    <div class="market-panel__title">Рынок · комиссия {{ MARKET_FEE_PERCENT }}%</div>
     <div v-if="constructing" class="market-panel__hint">Рынок строится — торговля откроется после постройки</div>
     <template v-else>
       <div class="market-panel__row">
         <span class="market-panel__caption">Отдать</span>
         <button
-            v-for="resource in resources"
-            :key="'from-' + resource"
+            v-for="resource in MARKET_RESOURCES"
+            :key="resource"
             class="market-panel__choice"
             :class="{ 'market-panel__choice--active': from === resource }"
             @mousedown.prevent
@@ -18,8 +18,8 @@
       <div class="market-panel__row">
         <span class="market-panel__caption">Получить</span>
         <button
-            v-for="resource in resources"
-            :key="'to-' + resource"
+            v-for="resource in MARKET_RESOURCES"
+            :key="resource"
             class="market-panel__choice"
             :class="{ 'market-panel__choice--active': to === resource }"
             :disabled="resource === from"
@@ -31,8 +31,8 @@
       <div class="market-panel__row">
         <span class="market-panel__caption">Партия</span>
         <button
-            v-for="lot in lots"
-            :key="'lot-' + lot"
+            v-for="lot in MARKET_LOTS"
+            :key="lot"
             class="market-panel__choice"
             :class="{ 'market-panel__choice--active': amount === lot }"
             @mousedown.prevent
@@ -54,19 +54,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useStore } from 'vuex'
-import { MARKET_FEE, MARKET_LOTS, MARKET_RESOURCES, exchangeQuote } from '@/game/market'
+import { MARKET_FEE_PERCENT, MARKET_LOTS, MARKET_RESOURCES, exchangeQuote } from '@/game/market'
 import { emptyStock } from '@/game/mining'
+import type { ResourceStock } from '@/game/mining'
 import { RESOURCE_NAMES } from '@/game/modes'
 import type { ResourceType, StaticObject } from '@/game/types'
 
 const props = defineProps<{ market: StaticObject }>()
 
 const store = useStore()
-
-const resources = MARKET_RESOURCES
-const lots = MARKET_LOTS
-const feePercent = Math.round(MARKET_FEE * 100)
-
 const from = ref<ResourceType>('wood')
 const to = ref<ResourceType>('stone')
 const amount = ref<number>(MARKET_LOTS[0])
@@ -74,14 +70,13 @@ const amount = ref<number>(MARKET_LOTS[0])
 const chooseFrom = (resource: ResourceType) => {
   from.value = resource
   if (to.value === resource) {
-    to.value = resources.find((r) => r !== resource) ?? resource
+    to.value = MARKET_RESOURCES.find((r) => r !== resource) ?? resource
   }
 }
 
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const constructing = computed(() => store.getters['world/getConstructionByObject'](props.market.id) !== null)
-const stock = computed<Record<ResourceType, number>>(() =>
-  store.getters['world/getResources'](props.market.group) ?? emptyStock())
+const stock = computed<ResourceStock>(() => store.getters['world/getResources'](props.market.group) ?? emptyStock())
 const quote = computed(() => exchangeQuote(from.value, to.value, amount.value))
 const affordable = computed(() => stock.value[from.value] >= quote.value.give)
 const canTrade = computed(() => !paused.value && affordable.value && quote.value.receive > 0)
@@ -119,13 +114,9 @@ const trade = () =>
   }
 
   &__choice {
-    padding: 3px 8px;
-    border: 0;
-    border-radius: $button-radius;
-    background: $cancel-button-background;
-    color: $panel-text-color;
     font-size: 13px;
-    cursor: pointer;
+
+    @include button($cancel-button-background, 3px 8px);
 
     &--active {
       background: $action-color;
@@ -152,16 +143,7 @@ const trade = () =>
   }
 
   &__trade {
-    padding: 6px 12px;
-    border: 0;
-    border-radius: $button-radius;
-    background: $action-color;
-    color: $panel-text-color;
-    cursor: pointer;
-
-    &:hover {
-      background: $action-color-hover;
-    }
+    @include button($action-color, $hover: $action-color-hover);
 
     &:disabled {
       cursor: default;

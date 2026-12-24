@@ -1,13 +1,6 @@
-import type { BuildingType, Command, ObjectType, ResourceType, StaticObject, TerrainZone, Unit, UnitType } from './types'
+import type { BuildingType, Command, ObjectType, ResourceType, UnitType } from './types'
 
 export const MAP = { width: 3000, height: 3000, cell: 50 }
-
-export const TERRAIN_ZONES: TerrainZone[] = [
-  { type: 'water', col: 23, row: 0, cols: 5, rows: 40 },
-  { type: 'water', col: 23, row: 17, cols: 19, rows: 5 },
-  { type: 'water', col: 42, row: 16, cols: 10, rows: 9 },
-  { type: 'water', col: 21, row: 40, cols: 10, rows: 8 },
-]
 
 export const CAMERA = { speedPxPerSecond: 500, edgePx: 80 }
 
@@ -36,63 +29,9 @@ export const START_RESOURCES: Record<ResourceType, number> = { wood: 30, stone: 
 
 export const GROUP_PALETTE = ['#2563eb', '#dc2626', '#9333ea']
 
-export const groupColor = (group: number) => {
-  if (group <= 0) {
-    return '#000'
-  }
-  return GROUP_PALETTE[(group - 1) % GROUP_PALETTE.length]
-}
+export const groupColor = (group: number) => (group <= 0 ? '#000' : GROUP_PALETTE[(group - 1) % GROUP_PALETTE.length])
 
 export const PLAYER_GROUP = 1
-
-export const START_OBJECTS: StaticObject[] = [
-  { id: 6, type: 'castle', group: 1, hp: 500, position: { x: -900, y: -200 } },
-  { id: 7, type: 'castle', group: 2, hp: 500, position: { x: 600, y: 300 } },
-  { id: 30, type: 'castle', group: 3, hp: 500, position: { x: 250, y: -1100 } },
-  { id: 26, type: 'dock', group: 1, hp: 150, position: { x: -500, y: 700 } },
-  { id: 27, type: 'dock', group: 2, hp: 150, position: { x: 850, y: -200 } },
-  { id: 28, type: 'bridge', group: 0, position: { x: -225, y: 300 } },
-  { id: 29, type: 'bridge', vertical: true, group: 0, position: { x: 400, y: -545 } },
-  { id: 31, type: 'warehouse', group: 1, hp: 250, position: { x: -850, y: 450 } },
-  { id: 32, type: 'warehouse', group: 2, hp: 250, position: { x: 600, y: 675 } },
-  { id: 33, type: 'warehouse', group: 3, hp: 250, position: { x: 350, y: -850 } },
-  { id: 34, type: 'forest', group: 0, position: { x: -1150, y: 300 } },
-  { id: 35, type: 'forest', group: 0, position: { x: -1150, y: 400 } },
-  { id: 36, type: 'forest', group: 0, position: { x: 750, y: 800 } },
-  { id: 37, type: 'forest', group: 0, position: { x: 1000, y: 150 } },
-  { id: 38, type: 'forest', group: 0, position: { x: -500, y: -1250 } },
-  { id: 39, type: 'forest', group: 0, position: { x: 1000, y: 50 } },
-  { id: 40, type: 'forest', group: 0, position: { x: 1000, y: 150 } },
-  { id: 41, type: 'forest', group: 0, position: { x: 400, y: -1350 } },
-  { id: 42, type: 'stone', group: 0, position: { x: -1050, y: -700 } },
-  { id: 43, type: 'stone', group: 0, position: { x: -1150, y: -700 } },
-  { id: 44, type: 'stone', group: 0, position: { x: -400, y: 1200 } },
-  { id: 45, type: 'stone', group: 0, position: { x: -300, y: 1200 } },
-  { id: 46, type: 'ore', group: 0, position: { x: -650, y: -1200 } },
-  { id: 47, type: 'ore', group: 0, position: { x: -650, y: -1300 } },
-  { id: 48, type: 'ore', group: 0, position: { x: 300, y: 1200 } },
-  { id: 49, type: 'ore', group: 0, position: { x: 400, y: 1200 } },
-  { id: 50, type: 'gold', group: 0, position: { x: 1200, y: -1100 } },
-  { id: 51, type: 'gold', group: 0, position: { x: 1200, y: -1000 } },
-]
-
-const START_UNITS: Unit[] = [
-  { id: 8, type: 'worker', group: 1, hp: UNIT_TYPES.worker.maxHp, position: { x: -650, y: 0 }, target: null },
-  { id: 9, type: 'worker', group: 2, hp: UNIT_TYPES.worker.maxHp, position: { x: 60, y: 40 }, target: null },
-  { id: 10, type: 'warrior', group: 1, hp: UNIT_TYPES.warrior.maxHp, position: { x: -600, y: 120 }, target: null },
-  { id: 11, type: 'warrior', group: 1, hp: UNIT_TYPES.warrior.maxHp, position: { x: -650, y: -150 }, target: null },
-  { id: 12, type: 'warrior', group: 2, hp: UNIT_TYPES.warrior.maxHp, position: { x: 100, y: 100 }, target: null },
-  { id: 13, type: 'warrior', group: 2, hp: UNIT_TYPES.warrior.maxHp, position: { x: 200, y: 300 }, target: null },
-  { id: 14, type: 'boat', group: 2, hp: UNIT_TYPES.boat.maxHp, position: { x: 700, y: -470 }, target: null },
-  { id: 15, type: 'boat', group: 1, hp: UNIT_TYPES.boat.maxHp, position: { x: -350, y: 700 }, target: null },
-  { id: 23, type: 'worker', group: 3, hp: UNIT_TYPES.worker.maxHp, position: { x: 500, y: -950 }, target: null },
-  { id: 24, type: 'warrior', group: 3, hp: UNIT_TYPES.warrior.maxHp, position: { x: 750, y: -950 }, target: null },
-  { id: 25, type: 'warrior', group: 3, hp: UNIT_TYPES.warrior.maxHp, position: { x: 700, y: -1300 }, target: null },
-  { id: 52, type: 'archer', group: 1, hp: UNIT_TYPES.archer.maxHp, position: { x: -720, y: 60 }, target: null },
-  { id: 53, type: 'archer', group: 2, hp: UNIT_TYPES.archer.maxHp, position: { x: 240, y: 220 }, target: null },
-  { id: 54, type: 'archer', group: 3, hp: UNIT_TYPES.archer.maxHp, position: { x: 640, y: -1050 }, target: null },
-]
-export default START_UNITS
 
 export const COMMANDS: Record<string, Command> = {
   destroy: { id: 'destroy', label: 'Самоуничтожение', action: 'world/destroySelectedUnits' },

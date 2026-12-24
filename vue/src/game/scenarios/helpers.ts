@@ -17,3 +17,10 @@ export const makeBuilding = (id: number, type: string, group: number, x: number,
   hp: (OBJECT_TYPES[type] as BuildingType).maxHp,
   position: { x, y },
 })
+
+export const makeNeutral = (id: number, type: string, x: number, y: number): StaticObject => ({
+  id,
+  type,
+  group: 0,
+  position: { x, y },
+})
