@@ -1,42 +1,54 @@
-// Вспомогательные функции преобразования координат для отображения в ромбовидном игровом поле
-
-import { MAP } from './config'
 import type { Point } from './types'
 
-// Мир - обычный прямоугольник с (0,0) в центре карты, а на экране он рисуется в изометрии (ромбом).
-// Проекция: поворот на 45 градусов и сжатие по вертикали в 2 раза.
 export const ISO_SCALE = Math.SQRT1_2
 
-// мировые координаты -> пиксели на экране относительно центра карты
+const DIRECTIONS_COUNT = 8
+export const DIRECTION_STEP = (Math.PI * 2) / DIRECTIONS_COUNT
+const DIRECTION_NAMES = ['Юго-восток', 'Юг', 'Юго-запад', 'Запад', 'Северо-запад', 'Север', 'Северо-восток', 'Восток']
+
+export const px = (value: number) => `${value}px`
+
+export const pointStyle = (point: Point) => ({ left: px(point.x), top: px(point.y) })
+
+export const boxStyle = (left: number, top: number, width: number, height: number) => ({
+  left: px(left),
+  top: px(top),
+  width: px(width),
+  height: px(height),
+})
+
 export const worldToScreen = (point: Point): Point => ({
   x: (point.x - point.y) * ISO_SCALE,
   y: ((point.x + point.y) * ISO_SCALE) / 2,
 })
 
-// обратный перевод: пиксели на экране относительно центра карты -> мировые координаты
 export const screenToWorld = (point: Point): Point => ({
   x: (point.x + 2 * point.y) / (2 * ISO_SCALE),
   y: (2 * point.y - point.x) / (2 * ISO_SCALE),
 })
 
-// порядок отрисовки по точке на экране
-export const depthZIndex = (screenPoint: Point): number => Math.round(screenPoint.y) + MAP.width + MAP.height
-
-// ближайшая точка внутри карты (в мировых координатах)
-export const clampToMap = (point: Point): Point => ({
-  x: Math.max(-MAP.width / 2, Math.min(MAP.width / 2, point.x)),
-  y: Math.max(-MAP.height / 2, Math.min(MAP.height / 2, point.y)),
+export const viewToWorld = (point: Point, view: { width: number; height: number }, camera: Point): Point => screenToWorld({
+  x: point.x - view.width / 2 + camera.x,
+  y: point.y - view.height / 2 + camera.y,
 })
 
-// Стиль div-отрезка от точки from к точке to в экранных координатах:
-// div растягивается на длину отрезка и поворачивается на его угол
-export const lineStyle = (from: Point, to: Point) => {
-  const dx = to.x - from.x
-  const dy = to.y - from.y
-  return {
-    left: from.x + 'px',
-    top: from.y + 'px',
-    width: Math.hypot(dx, dy) + 'px',
-    transform: `rotate(${Math.atan2(dy, dx)}rad)`,
-  }
+export const clientToView = (event: MouseEvent, rect: DOMRect): Point => ({
+  x: event.clientX - rect.left,
+  y: event.clientY - rect.top,
+})
+
+export const depthZIndex = (screenPoint: Point): number => Math.round(screenPoint.y) + 20000
+
+export const lineStyle = (from: Point, to: Point) => ({
+  ...pointStyle(from),
+  width: px(Math.hypot(to.x - from.x, to.y - from.y)),
+  transform: `rotate(${Math.atan2(to.y - from.y, to.x - from.x)}rad)`,
+})
+
+export const snapTo8Directions = (angle: number): number =>
+  Math.round(angle / DIRECTION_STEP) * DIRECTION_STEP
+
+export const directionName = (facing: number): string => {
+  const index = ((Math.round(facing / DIRECTION_STEP) % DIRECTIONS_COUNT) + DIRECTIONS_COUNT) % DIRECTIONS_COUNT
+  return DIRECTION_NAMES[index]
 }

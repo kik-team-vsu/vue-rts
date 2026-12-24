@@ -1,7 +1,6 @@
 import { OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
 import type { BuildingType, StaticObject, Unit } from '@/game/types'
 
-// юнит для сценария, hp полное, цели нет
 export const makeUnit = (id: number, type: string, group: number, x: number, y: number): Unit => ({
   id,
   type,
@@ -11,11 +10,17 @@ export const makeUnit = (id: number, type: string, group: number, x: number, y: 
   target: null,
 })
 
-// здание для сценария, hp берём из OBJECT_TYPES
 export const makeBuilding = (id: number, type: string, group: number, x: number, y: number): StaticObject => ({
   id,
   type,
   group,
   hp: (OBJECT_TYPES[type] as BuildingType).maxHp,
+  position: { x, y },
+})
+
+export const makeNeutral = (id: number, type: string, x: number, y: number): StaticObject => ({
+  id,
+  type,
+  group: 0,
   position: { x, y },
 })

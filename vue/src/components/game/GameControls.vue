@@ -1,79 +1,175 @@
-<!-- Компонент для конроля прогресса игры (выграла ли какая-то групаа, игра на паузе или нет) -->
 <template>
   <div class="game-controls">
     <div v-if="!started" class="game-controls__banner game-controls__banner--menu">
+      <div>Режим игры</div>
+      <div class="game-controls__modes">
+        <button
+            v-for="item in GAME_MODES"
+            :key="item.id"
+            class="game-controls__button"
+            :class="{ 'game-controls__button--active': item.id === mode }"
+            @mousedown.prevent
+            @click="() => setMode(item.id)">
+          {{ item.name }}
+        </button>
+      </div>
+      <div class="game-controls__hint">{{ modeInfo.hint }}</div>
+      <div v-if="mode === 'economy'" class="game-controls__goal">
+        <select class="game-controls__field" :value="goal.resource" @change="(event) => changeResource(event)">
+          <option v-for="(name, resource) in RESOURCE_NAMES" :key="resource" :value="resource">{{ name }}</option>
+        </select>
+        <input
+            class="game-controls__field"
+            type="number"
+            min="1"
+            max="9999"
+            :value="goal.amount"
+            @change="(event) => changeAmount(event)">
+      </div>
       <div>Выберите сценарий</div>
       <button
-          v-for="s in scenarios"
-          :key="s.id"
+          v-for="scenario in allScenarios"
+          :key="scenario.id"
           class="game-controls__button"
           @mousedown.prevent
-          @click="() => startScenario(s.id)">
-        {{ s.name }}
+          @click="() => startScenario(scenario.id)">
+        {{ scenario.name }}<template v-if="scenario.size"> ({{ scenario.size }}×{{ scenario.size }})</template>
       </button>
+      <button class="game-controls__button" @mousedown.prevent @click="() => openEditor()">Открыть редактор карт</button>
+      <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">Загрузить сохранение</button>
     </div>
 
     <template v-else>
       <div class="game-controls__bar">
-        <button v-if="!isGameOver" class="game-controls__button" @mousedown.prevent @click="() => togglePause()">
-          {{ paused ? 'Продолжить' : 'Пауза' }}
-        </button>
-        <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Перезапуск</button>
-        <button class="game-controls__button" @mousedown.prevent @click="() => openMenu()">Меню</button>
+        <span class="game-controls__mode">Режим: {{ modeLabel }}</span>
+        <select
+            class="game-controls__field game-controls__field--large"
+            aria-label="Туман войны"
+            :value="fogValue"
+            @mousedown.stop
+            @change="(event) => changeFog(event)">
+          <option v-for="nation in fogNations" :key="nation.id" :value="nation.id">Туман: {{ nation.name }}</option>
+          <option value="off">Туман: выключен</option>
+        </select>
+        <template v-if="!isGameOver">
+          <button class="game-controls__button game-controls__button--large" :aria-expanded="panel === 'diplomacy'"
+              @mousedown.prevent @click="() => togglePanel('diplomacy')">Дипломатия</button>
+          <button class="game-controls__button game-controls__button--large" :aria-expanded="panel === 'stats'"
+              @mousedown.prevent @click="() => togglePanel('stats')">Статистика</button>
+          <button class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => toggleSaveMenu()">Сохранения</button>
+          <button class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => togglePause()">{{ paused ? 'Продолжить' : 'Пауза' }}</button>
+        </template>
+        <button class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => startScenario(scenarioId)">Перезапуск</button>
+        <button class="game-controls__button game-controls__button--large" @mousedown.prevent @click="() => openMenu()">Меню</button>
       </div>
-
-      <div v-if="paused && !isGameOver" class="game-controls__banner">Пауза</div>
 
       <div v-if="isGameOver" class="game-controls__banner game-controls__banner--menu">
         <div>Игра окончена</div>
-        <div v-if="winner">Победила группа {{ winner }}</div>
-        <div v-else>Ничья: на карте никого не осталось</div>
+        <div v-if="winner">Победила нация: {{ winnerName }}</div>
+        <div v-else>{{ modeInfo.drawText }}</div>
+        <GameStats />
+        <button class="game-controls__button" @mousedown.prevent @click="() => toggleSaveMenu()">Сохранения</button>
         <button class="game-controls__button" @mousedown.prevent @click="() => startScenario(scenarioId)">Начать заново</button>
         <button class="game-controls__button" @mousedown.prevent @click="() => openMenu()">Меню</button>
       </div>
+      <template v-else>
+        <div v-if="paused" class="game-controls__banner">Пауза</div>
+        <div v-if="panel" class="game-controls__stats">
+          <DiplomacyPanel v-if="panel === 'diplomacy'" />
+          <GameStats v-else />
+        </div>
+      </template>
     </template>
+
+    <div v-if="saveOpen" class="game-controls__save-overlay">
+      <div class="game-controls__save-box">
+        <SaveMenu />
+        <button class="game-controls__button" @mousedown.prevent @click="() => saveOpen = false">Закрыть</button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, ref } from 'vue'
 import { useStore } from 'vuex'
-import { SCENARIOS } from '@/game/scenarios'
+import { useRouter } from 'vue-router'
+import DiplomacyPanel from './DiplomacyPanel.vue'
+import GameStats from './GameStats.vue'
+import SaveMenu from './SaveMenu.vue'
+import { useWindowEvent } from '@/composables/useWindowEvent'
+import { GAME_MODES, RESOURCE_NAMES, getModeInfo } from '@/game/modes'
+import type { EconomyGoal, GameMode } from '@/game/modes'
+import { allScenarios } from '@/game/scenarios'
+import type { Nation, ResourceType } from '@/game/types'
+import { ROUTES } from '@/router/index.js'
+
+type Panel = 'stats' | 'diplomacy'
 
 const store = useStore()
-const scenarios = SCENARIOS
+const router = useRouter()
+const panel = ref<Panel | null>(null)
+const saveOpen = ref(false)
+
 const started = computed<boolean>(() => store.getters['game/getStarted'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const scenarioId = computed<string>(() => store.getters['game/getScenarioId'])
 const isGameOver = computed<boolean>(() => store.getters['game/isGameOver'])
+const mode = computed<GameMode>(() => store.getters['game/getMode'])
+const modeInfo = computed(() => getModeInfo(mode.value))
+const goal = computed<EconomyGoal>(() => store.getters['game/getEconomyGoal'])
+const modeLabel = computed(() => mode.value === 'economy'
+  ? `${modeInfo.value.name} (${RESOURCE_NAMES[goal.value.resource]} ${goal.value.amount})`
+  : modeInfo.value.name)
 const winner = computed<number | null>(() => store.getters['game/getWinner'])
+const winnerName = computed<string>(() => winner.value === null ? '' : store.getters['nations/getName'](winner.value))
+const fogNations = computed<Nation[]>(() => store.getters['nations/getAll'])
+const fogValue = computed(() => store.getters['fog/isEnabled'] ? String(store.getters['fog/getViewer']) : 'off')
 
-const togglePause = () => {
-  store.dispatch('game/togglePause')
+const togglePanel = (name: Panel) => (panel.value = panel.value === name ? null : name)
+const toggleSaveMenu = () => (saveOpen.value = !saveOpen.value)
+const togglePause = () => store.dispatch('game/togglePause')
+const setMode = (id: GameMode) => store.dispatch('game/setMode', id)
+const openEditor = () => router.push({ name: ROUTES.EDITOR })
+
+const changeFog = (event: Event) => {
+  const value = (event.target as HTMLSelectElement).value
+  store.dispatch('fog/setEnabled', value !== 'off')
+  if (value !== 'off') {
+    store.dispatch('fog/setViewer', Number(value))
+  }
+}
+
+const changeResource = (event: Event) => {
+  const resource = (event.target as HTMLSelectElement).value as ResourceType
+  store.dispatch('game/setEconomyGoal', { resource, amount: goal.value.amount })
+}
+
+const changeAmount = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  store.dispatch('game/setEconomyGoal', { resource: goal.value.resource, amount: Number(input.value) })
+  input.value = String(goal.value.amount)
 }
 
 const startScenario = (id: string) => {
+  panel.value = null
   store.dispatch('game/loadScenario', id)
 }
 
 const openMenu = () => {
+  panel.value = null
   store.dispatch('game/openMenu')
 }
 
-const onKeyDown = (e: KeyboardEvent) => {
-  if (e.code === 'Space' && !e.repeat && started.value && !isGameOver.value) {
-    e.preventDefault()
+const onKeyDown = (event: KeyboardEvent) => {
+  const isControl = event.target instanceof HTMLSelectElement || event.target instanceof HTMLButtonElement
+  if (!isControl && event.code === 'Space' && !event.repeat && started.value && !isGameOver.value) {
+    event.preventDefault()
     togglePause()
   }
 }
 
-onMounted(() => {
-  window.addEventListener('keydown', onKeyDown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeyDown)
-})
+useWindowEvent('keydown', onKeyDown)
 </script>
 
 <style scoped lang="scss">
@@ -85,25 +181,63 @@ onUnmounted(() => {
   pointer-events: none;
 
   &__bar {
-    position: absolute;
-    top: 20px;
-    right: 20px;
+    margin: 20px 20px 0 auto;
+    width: fit-content;
+    max-width: calc(100% - 40px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
     display: flex;
     gap: 8px;
     pointer-events: auto;
   }
 
   &__button {
-    padding: 6px 12px;
+    @include button($panel-background, $hover: $panel-background-hover);
+  }
+
+  &__modes,
+  &__goal {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  &__field {
+    padding: 6px 10px;
     border: 0;
     border-radius: $button-radius;
     background: $panel-background;
     color: $panel-text-color;
-    cursor: pointer;
+  }
 
-    &:hover {
-      background: $panel-background-hover;
-    }
+  &__button--large,
+  &__field--large {
+    padding: 10px 15px;
+    font-size: 20px;
+  }
+
+  &__button--active {
+    outline: 2px solid $panel-text-color;
+  }
+
+  &__stats {
+    margin: 16px 20px 0 auto;
+    width: fit-content;
+    padding: 10px 14px;
+    border-radius: $banner-radius;
+    background: $banner-background;
+    color: $panel-text-color;
+    pointer-events: auto;
+  }
+
+  &__hint {
+    font-size: 14px;
+  }
+
+  &__mode {
+    align-self: center;
+    font-size: 20px;
+    color: $panel-text-color;
   }
 
   &__banner {
@@ -124,6 +258,27 @@ onUnmounted(() => {
       gap: 10px;
       pointer-events: auto;
     }
+  }
+
+  &__save-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.5);
+    pointer-events: auto;
+    z-index: 100;
+  }
+
+  &__save-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border-radius: $banner-radius;
+    background: $banner-background;
+    color: $panel-text-color;
   }
 }
 </style>

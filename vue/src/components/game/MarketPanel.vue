@@ -1,0 +1,154 @@
+<template>
+  <div class="market-panel">
+    <div class="market-panel__title">Рынок · комиссия {{ MARKET_FEE_PERCENT }}%</div>
+    <div v-if="constructing" class="market-panel__hint">Рынок строится — торговля откроется после постройки</div>
+    <template v-else>
+      <div class="market-panel__row">
+        <span class="market-panel__caption">Отдать</span>
+        <button
+            v-for="resource in MARKET_RESOURCES"
+            :key="resource"
+            class="market-panel__choice"
+            :class="{ 'market-panel__choice--active': from === resource }"
+            @mousedown.prevent
+            @click="() => chooseFrom(resource)">
+          {{ RESOURCE_NAMES[resource] }} {{ stock[resource] }}
+        </button>
+      </div>
+      <div class="market-panel__row">
+        <span class="market-panel__caption">Получить</span>
+        <button
+            v-for="resource in MARKET_RESOURCES"
+            :key="resource"
+            class="market-panel__choice"
+            :class="{ 'market-panel__choice--active': to === resource }"
+            :disabled="resource === from"
+            @mousedown.prevent
+            @click="() => to = resource">
+          {{ RESOURCE_NAMES[resource] }}
+        </button>
+      </div>
+      <div class="market-panel__row">
+        <span class="market-panel__caption">Партия</span>
+        <button
+            v-for="lot in MARKET_LOTS"
+            :key="lot"
+            class="market-panel__choice"
+            :class="{ 'market-panel__choice--active': amount === lot }"
+            @mousedown.prevent
+            @click="() => amount = lot">
+          {{ lot }}
+        </button>
+      </div>
+      <div class="market-panel__quote" :class="{ 'market-panel__quote--missing': !affordable }">
+        {{ quote.give }} {{ RESOURCE_NAMES[from] }} → {{ quote.receive }} {{ RESOURCE_NAMES[to] }}
+        <span class="market-panel__fee">(комиссия {{ quote.fee }} {{ RESOURCE_NAMES[to] }})</span>
+      </div>
+      <button class="market-panel__trade" :disabled="!canTrade" @mousedown.prevent @click="() => trade()">
+        {{ affordable ? 'Обменять' : 'Не хватает ресурса' }}
+      </button>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useStore } from 'vuex'
+import { MARKET_FEE_PERCENT, MARKET_LOTS, MARKET_RESOURCES, exchangeQuote } from '@/game/market'
+import { emptyStock } from '@/game/mining'
+import type { ResourceStock } from '@/game/mining'
+import { RESOURCE_NAMES } from '@/game/modes'
+import type { ResourceType, StaticObject } from '@/game/types'
+
+const props = defineProps<{ market: StaticObject }>()
+
+const store = useStore()
+const from = ref<ResourceType>('wood')
+const to = ref<ResourceType>('stone')
+const amount = ref<number>(MARKET_LOTS[0])
+
+const chooseFrom = (resource: ResourceType) => {
+  from.value = resource
+  if (to.value === resource) {
+    to.value = MARKET_RESOURCES.find((r) => r !== resource) ?? resource
+  }
+}
+
+const paused = computed<boolean>(() => store.getters['game/getPaused'])
+const constructing = computed(() => store.getters['world/getConstructionByObject'](props.market.id) !== null)
+const stock = computed<ResourceStock>(() => store.getters['world/getResources'](props.market.group) ?? emptyStock())
+const quote = computed(() => exchangeQuote(from.value, to.value, amount.value))
+const affordable = computed(() => stock.value[from.value] >= quote.value.give)
+const canTrade = computed(() => !paused.value && affordable.value && quote.value.receive > 0)
+
+const trade = () =>
+  store.dispatch('world/exchangeResources', { marketId: props.market.id, from: from.value, to: to.value, amount: amount.value })
+</script>
+
+<style scoped lang="scss">
+@use '@/assets/styles/mixins' as *;
+
+.market-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: $panel-text-color;
+
+  &__title {
+    font-weight: bold;
+  }
+
+  &__hint {
+    font-size: 13px;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  &__caption {
+    width: 64px;
+    font-size: 13px;
+  }
+
+  &__choice {
+    font-size: 13px;
+
+    @include button($cancel-button-background, 3px 8px);
+
+    &--active {
+      background: $action-color;
+      box-shadow: inset 0 0 0 2px $selected-color;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.4;
+    }
+  }
+
+  &__quote {
+    font-size: 14px;
+
+    &--missing {
+      color: $warning-color;
+    }
+  }
+
+  &__fee {
+    opacity: 0.7;
+    font-size: 12px;
+  }
+
+  &__trade {
+    @include button($action-color, $hover: $action-color-hover);
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
+}
+</style>

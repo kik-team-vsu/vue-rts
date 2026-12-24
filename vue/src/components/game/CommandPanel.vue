@@ -1,167 +1,166 @@
-<!-- Компонент для отрисовки Панели Команд -->
 <template>
   <div
       v-if="isRunning"
       class="command-panel"
+      :class="{ 'command-panel--collapsed': collapsed }"
       @mousedown.stop
-      @contextmenu.prevent="cancelBuilding">
-    <div class="command-panel__title">Строительство</div>
-    <div class="command-panel__groups">
-      <button
-          v-for="group in groups"
-          :key="group"
-          class="command-panel__group"
-          :aria-pressed="selectedGroup === group"
-          :style="{ backgroundColor: groupColor(group) }"
-          :title="groupTitle(group)"
-          @mousedown.prevent
-          @click="chooseGroup(group)">
-        {{ group }}
-      </button>
-    </div>
-    <div class="command-panel__buildings">
-      <button
-          v-for="building in buildings"
-          :key="building.id"
-          class="command-panel__button command-panel__button--build"
-          :aria-pressed="buildingType === building.id"
-          :disabled="paused || isBuildingAtLimit(building.id)"
-          @mousedown.prevent
-          @click="startBuilding(building.id)">
-        {{ building.name }} {{ building.size }}×{{ building.size }}
-        ({{ buildingCount(building.id) }}/{{ building.maxPerGroup }})
-      </button>
-    </div>
-    <template v-if="buildingType">
-      <div class="command-panel__hint">ЛКМ — построить<br>ПКМ или Esc — отменить</div>
-      <button class="command-panel__button command-panel__button--cancel" @click="cancelBuilding">Отмена</button>
-    </template>
+      @contextmenu.prevent="() => cancelBuilding()">
     <button
-        v-for="command in commands"
-        :key="command.id"
-        class="command-panel__button"
-        :class="{ 'command-panel__button--spawn': command.action === 'world/spawnUnit' }"
-        :disabled="command.action === 'world/spawnUnit' && (isProducing || isConstructing || isAtLimit(command.payload))"
+        class="command-panel__toggle"
+        :aria-expanded="!collapsed"
         @mousedown.prevent
-        @click="() => run(command)">
-      <span
-          v-if="production !== null && production.unitType === command.payload"
-          class="command-panel__progress"
-          :style="{ width: progressPercent + '%' }" />
-      <span class="command-panel__label">{{ buttonLabel(command) }}</span>
+        @click="() => collapsed = !collapsed">
+      Строительство
     </button>
+    <div v-show="!collapsed" class="command-panel__content">
+      <div class="command-panel__groups">
+        <button
+            v-for="nation in nations"
+            :key="nation.id"
+            class="command-panel__group"
+            :class="{ 'command-panel__group--active': selectedGroup === nation.id }"
+            :aria-label="nation.name"
+            :style="{ backgroundColor: nation.color }"
+            :title="nation.name"
+            @mousedown.prevent
+            @click="() => chooseGroup(nation.id)">
+          {{ nation.id }}
+        </button>
+      </div>
+      <div class="command-panel__hint">Нация: {{ selectedNationName }}</div>
+      <div class="command-panel__buildings">
+        <button
+            v-for="building in buildingButtons"
+            :key="building.id"
+            class="command-panel__button command-panel__button--build"
+            :class="{ 'command-panel__button--active': buildingType === building.id }"
+            :disabled="building.disabled"
+            @mousedown.prevent
+            @click="() => startBuilding(building.id)">
+          <span class="command-panel__label">{{ building.label }}</span>
+          <span class="command-panel__cost">
+            <span
+                v-for="part in building.cost"
+                :key="part.resource"
+                class="command-panel__part"
+                :class="{ 'command-panel__part--missing': part.missing }">{{ part.text }}</span>
+          </span>
+        </button>
+      </div>
+      <template v-if="buildingType">
+        <div class="command-panel__hint">ЛКМ — построить<br>ПКМ или Esc — отменить</div>
+        <button class="command-panel__button command-panel__button--cancel" @click="() => cancelBuilding()">Отмена</button>
+      </template>
+      <MarketPanel v-if="selectedMarket" :key="selectedMarket.id" :market="selectedMarket" />
+      <button
+          v-for="command in commands"
+          :key="command.id"
+          class="command-panel__button"
+          :class="{ 'command-panel__button--spawn': command.spawn }"
+          :disabled="command.disabled"
+          @mousedown.prevent
+          @click="() => run(command)">
+        <span v-if="command.producing" class="command-panel__progress" :style="progressStyle" />
+        <span class="command-panel__label">{{ command.label }}</span>
+        <span v-if="command.spawn" class="command-panel__cost">
+          <span
+              v-for="part in command.cost"
+              :key="part.resource"
+              class="command-panel__part"
+              :class="{ 'command-panel__part--missing': part.missing }">{{ part.text }}</span>
+        </span>
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useStore } from 'vuex'
-import { COMMANDS, GROUP_PALETTE, OBJECT_TYPES, UNIT_TYPES, PLAYER_GROUP, groupColor } from '@/game/config'
+import MarketPanel from './MarketPanel.vue'
 import { getBuildingType } from '@/game/building'
-import type { Command, ProductionJob, StaticObject, Unit } from '@/game/types'
+import { COMMANDS, OBJECT_TYPES, UNIT_TYPES } from '@/game/config'
+import { isMarket } from '@/game/market'
+import { canAfford, emptyStock } from '@/game/mining'
+import type { ResourceStock } from '@/game/mining'
+import { RESOURCE_NAMES } from '@/game/modes'
+import type { Command, Nation, ProductionJob, ResourceCost, ResourceType, StaticObject, Unit } from '@/game/types'
+
+const buildings = Object.keys(OBJECT_TYPES).flatMap((id) => {
+  const type = getBuildingType(id)
+  return type ? [{ ...type, id }] : []
+})
 
 const store = useStore()
+const collapsed = ref<boolean>(false)
 const isRunning = computed<boolean>(() => store.getters['game/isRunning'])
 const paused = computed<boolean>(() => store.getters['game/getPaused'])
 const buildingType = computed<string | null>(() => store.getters['construction/getTypeId'])
-const buildings = Object.keys(OBJECT_TYPES).flatMap((id) => {
-  const type = getBuildingType(id)
-  return type ? [{ id, name: type.name, size: type.size, maxPerGroup: type.maxPerGroup }] : []
-})
+const selectedGroup = computed<number>(() => store.getters['construction/getGroup'])
+const nations = computed<Nation[]>(() => store.getters['nations/getAll'])
+const selectedNationName = computed<string>(() => store.getters['nations/getName'](selectedGroup.value))
+const stock = computed<ResourceStock>(() => store.getters['world/getResources'](selectedGroup.value) ?? emptyStock())
+const selectedUnits = computed<Unit[]>(() => store.getters['selection/getSelectedUnits'])
+const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
+const selectedMarket = computed(() => (isMarket(selected.value) ? selected.value : null))
+const production = computed<ProductionJob | null>(() =>
+  selected.value ? store.getters['world/getProductionByBuilding'](selected.value.id) : null)
+const isConstructing = computed(() =>
+  !!selected.value && store.getters['world/getConstructionByObject'](selected.value.id) !== null)
+const progressPercent = computed(() =>
+  production.value ? Math.floor(Math.min(1, production.value.elapsed / production.value.duration) * 100) : 0)
+const progressStyle = computed(() => ({ width: progressPercent.value + '%' }))
+const spawnStock = computed<ResourceStock | undefined>(() =>
+  selected.value ? store.getters['world/getResources'](selected.value.group) : undefined)
+
 const startBuilding = (typeId: string) => store.dispatch('construction/start', typeId)
 const cancelBuilding = () => store.dispatch('construction/cancel')
-
-// Группа, от имени которой строятся здания: по кнопке на каждый цвет палитры
-const selectedGroup = computed<number>(() => store.getters['construction/getGroup'])
-const groups = GROUP_PALETTE.map((_, index) => index + 1)
 const chooseGroup = (group: number) => store.dispatch('construction/setGroup', group)
-const groupTitle = (group: number) => group === PLAYER_GROUP ? `Группа ${group} (игрок)` : `Группа ${group}`
+const run = (command: Command) => store.dispatch(command.action, command.payload)
 
-// Сколько живых зданий этого типа уже есть у выбранной группы: у каждой группы свой лимит
-const buildingCount = (typeId: string) =>
-    store.getters['world/countObjectsOfType'](selectedGroup.value, typeId)
-const isBuildingAtLimit = (typeId: string) => {
-  const type = getBuildingType(typeId)
-  return type !== null && buildingCount(typeId) >= type.maxPerGroup
-}
-const selectedUnits = computed(() => store.getters['selection/getSelectedUnits'])
-const selected = computed<StaticObject | Unit | null>(() => store.getters['selection/getSelected'])
+const costParts = (cost: ResourceCost, groupStock?: ResourceStock) =>
+  (Object.keys(cost) as ResourceType[]).map((resource, index) => ({
+    resource,
+    text: `${index > 0 ? ' · ' : ''}${RESOURCE_NAMES[resource]} ${cost[resource]}`,
+    missing: (groupStock?.[resource] ?? 0) < (cost[resource] ?? 0),
+  }))
 
-// Задание производства выбранного здания
-const production = computed<ProductionJob | null>(() => {
-  const building = selected.value
-  if (!building) {
-    return null
+const buildingButtons = computed(() => buildings.map((building) => {
+  const count: number = store.getters['world/countObjectsOfType'](selectedGroup.value, building.id)
+  return {
+    id: building.id,
+    label: `${building.name} ${building.size}×${building.size} (${count}/${building.maxPerGroup})`,
+    disabled: paused.value || count >= building.maxPerGroup || !canAfford(stock.value, building.cost),
+    cost: costParts(building.cost, stock.value),
   }
-  return store.getters['world/getProductionByBuilding'](building.id)
-})
-const isProducing = computed(() => production.value !== null)
+}))
 
-// Недостроенное здание пока не создаёт юнитов. Кнопки спавна заблокированы до конца стройки
-const isConstructing = computed(() => {
-  const building = selected.value
-  return building !== null && store.getters['world/getConstructionByObject'](building.id) !== null
-})
-const progressPercent = computed(() => {
-  const job = production.value
-  if (!job) {
-    return 0
-  }
-  return Math.floor(Math.min(1, job.elapsed / job.duration) * 100)
-})
-
-// Сколько юнитов этого типа уже живо у группы выбранного здания
-const unitCount = (unitType?: string) => {
-  const building = selected.value
-  if (!building || unitType === undefined) {
-    return 0
-  }
-  return store.getters['world/countUnitsOfType'](building.group, unitType)
-}
-
-const isAtLimit = (unitType?: string) =>
-    unitType !== undefined && unitCount(unitType) >= UNIT_TYPES[unitType].maxPerGroup
-
-// Подпись кнопки спавна: счётчик по лимиту, а во время производства - проценты готовности
-const buttonLabel = (command: Command) => {
-  if (command.action !== 'world/spawnUnit' || command.payload === undefined) {
-    return command.label
-  }
-  if (production.value && production.value.unitType === command.payload) {
-    return `${command.label} (${progressPercent.value}%)`
-  }
-  return `${command.label} (${unitCount(command.payload)}/${UNIT_TYPES[command.payload].maxPerGroup})`
-}
-
-// Кнопки спавна выбранного здания: по одной на каждый тип юнита
-const spawnCommands = computed<Command[]>(() => {
-  const building = selected.value
-  if (!building || !(building.type in OBJECT_TYPES)) {
-    return []
-  }
-  const type = OBJECT_TYPES[building.type]
-  const spawns = 'spawns' in type ? type.spawns ?? [] : []
-  return spawns.map((unitType) => ({
+const spawnCommand = (building: StaticObject | Unit, unitType: string) => {
+  const type = UNIT_TYPES[unitType]
+  const count: number = store.getters['world/countUnitsOfType'](building.group, unitType)
+  const producing = production.value !== null && production.value.unitType === unitType
+  const label = 'Создать: ' + type.name
+  return {
     id: 'spawn-' + unitType,
-    label: 'Создать: ' + UNIT_TYPES[unitType].name,
+    label: producing ? `${label} (${progressPercent.value}%)` : `${label} (${count}/${type.maxPerGroup})`,
     action: 'world/spawnUnit',
     payload: unitType,
-  }))
-})
-
-const commands = computed<Command[]>(() => {
-  if (!isRunning.value) {
-    return []
+    spawn: true,
+    producing,
+    disabled: production.value !== null || isConstructing.value || count >= type.maxPerGroup || !canAfford(spawnStock.value, type.cost),
+    cost: costParts(type.cost, spawnStock.value),
   }
-  if (selectedUnits.value.length > 0) {
-    return [COMMANDS.destroy]
-  }
-  return spawnCommands.value
-})
-
-const run = (command: Command) => {
-  store.dispatch(command.action, command.payload)
 }
+
+const destroyCommand = { ...COMMANDS.destroy, spawn: false, producing: false, disabled: false, cost: [] }
+
+const commands = computed(() => {
+  if (selectedUnits.value.length > 0) {
+    return [destroyCommand]
+  }
+  const building = selected.value
+  return building ? (getBuildingType(building.type)?.spawns ?? []).map((unitType) => spawnCommand(building, unitType)) : []
+})
 </script>
 
 <style scoped lang="scss">
@@ -178,31 +177,51 @@ const run = (command: Command) => {
   background: $panel-background;
   border-radius: $panel-radius;
 
-  &__title {
-    color: $panel-text-color;
+  &__toggle {
+    font: inherit;
     font-weight: bold;
+    text-align: left;
+
+    @include button(transparent, 2px 8px, $panel-background-hover);
+  }
+
+  &--collapsed {
+    padding: 4px;
+  }
+
+  &__content {
+    display: contents;
   }
 
   &__groups {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
 
-  // Кнопка выбора группы: цвет группы из палитры, выбранная обведена кольцом
   &__group {
-    width: 26px;
-    padding: 4px 0;
-    border: 0;
-    border-radius: $button-radius;
-    color: $panel-text-color;
+    min-width: 26px;
     font-weight: bold;
-    cursor: pointer;
     opacity: 0.55;
 
-    &[aria-pressed='true'] {
+    @include button(null, 4px 6px);
+
+    &--active {
       opacity: 1;
       box-shadow: inset 0 0 0 2px #fff;
     }
+  }
+
+  &__cost {
+    position: relative;
+    display: block;
+    color: $panel-text-color;
+    font-size: 13px;
+  }
+
+  &__part--missing {
+    color: $warning-color;
+    font-weight: bold;
   }
 
   &__buildings {
@@ -218,23 +237,16 @@ const run = (command: Command) => {
 
   &__button {
     position: relative;
-    padding: 6px 12px;
-    border: 0;
-    border-radius: $button-radius;
-    background: $danger-color;
-    color: $panel-text-color;
-    cursor: pointer;
 
-    &:hover {
-      background: $danger-color-hover;
-    }
+    @include button($danger-color, $hover: $danger-color-hover);
 
     &:disabled {
       cursor: default;
       opacity: 0.8;
     }
 
-    &--spawn {
+    &--spawn,
+    &--build {
       background: $action-color;
 
       &:hover {
@@ -242,17 +254,9 @@ const run = (command: Command) => {
       }
     }
 
-    &--build {
-      background: $action-color;
-
-      &:hover,
-      &[aria-pressed='true'] {
-        background: $action-color-hover;
-      }
-
-      &[aria-pressed='true'] {
-        box-shadow: inset 0 0 0 2px $selected-color;
-      }
+    &--active {
+      background: $action-color-hover;
+      box-shadow: inset 0 0 0 2px $selected-color;
     }
 
     &--cancel {
@@ -274,4 +278,3 @@ const run = (command: Command) => {
   }
 }
 </style>
-

@@ -1,4 +1,3 @@
-<!-- Основная страница игры -->
 <template>
   <div class="game-page">
     <GameField />
@@ -9,10 +8,10 @@
 </template>
 
 <script setup lang="ts">
-import GameField from '../game/GameField.vue'
-import InfoPanel from '../game/InfoPanel.vue'
-import CommandPanel from '../game/CommandPanel.vue'
-import GameControls from '../game/GameControls.vue'
+import CommandPanel from '@/components/game/CommandPanel.vue'
+import GameControls from '@/components/game/GameControls.vue'
+import GameField from '@/components/game/GameField.vue'
+import InfoPanel from '@/components/game/InfoPanel.vue'
 </script>
 
 <style scoped lang="scss">

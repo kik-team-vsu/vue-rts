@@ -1,0 +1,59 @@
+<template>
+  <canvas
+      v-show="active"
+      ref="canvas"
+      class="fog-overlay"
+      :width="FOG_COLS"
+      :height="FOG_ROWS"
+      :style="style" />
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useStore } from 'vuex'
+import { MAP } from '@/game/config'
+import { boxStyle } from '@/game/coords'
+import { FOG_COLS, FOG_ROWS, paintFogImage } from '@/game/fog'
+
+const store = useStore()
+const canvas = ref<HTMLCanvasElement | null>(null)
+const active = computed<boolean>(() => store.getters['fog/isActive'])
+const viewer = computed<number>(() => store.getters['fog/getViewer'])
+const version = computed<number>(() => store.getters['fog/getVersion'])
+
+const style = computed(() => {
+  const { cols, rows } = store.getters['world/getTerrainMap']
+  const dx = Math.max(0, (MAP.width - cols * MAP.cell) / 2)
+  const dy = Math.max(0, (MAP.height - rows * MAP.cell) / 2)
+  return {
+    ...boxStyle(-MAP.width / 2, -MAP.height / 2, MAP.width, MAP.height),
+    clipPath: dx || dy ? `inset(${dy}px ${dx}px)` : undefined,
+  }
+})
+
+let image: ImageData | null = null
+
+const draw = () => {
+  const context = canvas.value?.getContext('2d')
+  if (!context || !active.value) {
+    return
+  }
+  image ??= context.createImageData(FOG_COLS, FOG_ROWS)
+  paintFogImage(store.getters['fog/getGrid'](viewer.value), image.data)
+  context.putImageData(image, 0, 0)
+}
+
+watch([version, viewer, active], draw, { flush: 'post' })
+onMounted(draw)
+</script>
+
+<style scoped lang="scss">
+@use '@/assets/styles/mixins' as *;
+
+.fog-overlay {
+  position: absolute;
+  pointer-events: none;
+
+  @include iso-flat;
+}
+</style>

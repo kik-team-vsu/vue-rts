@@ -1,4 +1,3 @@
-<!-- Компонент для превью постройки зданий -->
 <template>
   <div
       class="building-preview"
@@ -17,34 +16,27 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import GameStaticObject from './GameStaticObject.vue'
-import { MAP } from '@/game/config'
-import { worldToScreen } from '@/game/coords'
+import { MAP, OBJECT_TYPES } from '@/game/config'
+import { boxStyle, pointStyle, px, worldToScreen } from '@/game/coords'
 import type { BuildingPlacement } from '@/game/building'
 import type { BuildingType, StaticObject } from '@/game/types'
 
 const props = defineProps<{
   typeId: string
-  type: BuildingType
   placement: BuildingPlacement
-  group: number
 }>()
 
+const type = computed(() => OBJECT_TYPES[props.typeId] as BuildingType)
 const object = computed<StaticObject>(() => ({
-  id: 0, type: props.typeId, group: props.group, position: { x: 0, y: 0 },
+  id: 0, type: props.typeId, group: 0, position: { x: 0, y: 0 },
 }))
-const style = computed(() => {
-  const point = worldToScreen(props.placement.position)
-  return { left: point.x + 'px', top: point.y + 'px' }
+const style = computed(() => pointStyle(worldToScreen(props.placement.position)))
+const footprintStyle = computed(() => {
+  const { width, height } = type.value
+  return { ...boxStyle(-width / 2, -height / 2, width, height), backgroundSize: `${MAP.cell}px ${MAP.cell}px` }
 })
-const footprintStyle = computed(() => ({
-  left: -props.type.width / 2 + 'px',
-  top: -props.type.height / 2 + 'px',
-  width: props.type.width + 'px',
-  height: props.type.height + 'px',
-  backgroundSize: `${MAP.cell}px ${MAP.cell}px`,
-}))
 const labelStyle = computed(() => ({
-  top: worldToScreen({ x: props.type.width / 2, y: props.type.height / 2 }).y + 12 + 'px',
+  top: px(worldToScreen({ x: type.value.width / 2, y: type.value.height / 2 }).y + 12),
 }))
 </script>
 
@@ -69,11 +61,9 @@ const labelStyle = computed(() => ({
         linear-gradient(to right, currentColor 1px, transparent 1px),
         linear-gradient(to bottom, currentColor 1px, transparent 1px);
 
-    // ромбовидный след на карте
     @include iso-flat;
   }
 
-  // призрак постройки полупрозрачен, как недостроенное здание
   &__model {
     opacity: $ghost-opacity;
   }
@@ -82,7 +72,7 @@ const labelStyle = computed(() => ({
     position: absolute;
     left: 0;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: $button-radius;
     background: $panel-background-hover;
     font-size: 13px;
     white-space: nowrap;
