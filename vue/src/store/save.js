@@ -1,21 +1,19 @@
 const PREFIX = 'vue-rts-save-'
 const SLOT_COUNT = 5
 
-const serializeFog = ({ enabled, viewer, version, grids, memory }) => ({
-  enabled,
-  viewer,
-  version,
-  grids: Object.entries(grids),
-  memory: Object.entries(memory),
-})
+const replacer = (key, value) => {
+  if (value instanceof Map) {
+    return { $map: [...value] }
+  }
+  return value instanceof Uint8Array ? { $bytes: [...value] } : value
+}
 
-const deserializeFog = ({ enabled, viewer, version, grids, memory }) => ({
-  enabled,
-  viewer,
-  version,
-  grids: Object.fromEntries(grids ?? []),
-  memory: Object.fromEntries((memory ?? []).map(([group, items]) => [group, new Map(Object.entries(items ?? {}))])),
-})
+const reviver = (key, value) => {
+  if (value?.$map) {
+    return new Map(value.$map)
+  }
+  return value?.$bytes ? Uint8Array.from(value.$bytes) : value
+}
 
 export default {
   namespaced: true,
@@ -43,9 +41,9 @@ export default {
         events,
         nations,
         stats,
-        fog: serializeFog(fog),
-        camera: { position: { ...camera.position } },
-      }))
+        fog,
+        camera: { x: camera.x, y: camera.y },
+      }, replacer))
       return true
     },
     loadGame: ({ commit, dispatch }, slot) => {
@@ -53,7 +51,7 @@ export default {
       if (!raw) {
         return false
       }
-      const data = JSON.parse(raw)
+      const data = JSON.parse(raw, reviver)
       dispatch('selection/clear', null, { root: true })
       dispatch('construction/cancel', null, { root: true })
       commit('game/RESTORE', data.game, { root: true })
@@ -61,7 +59,8 @@ export default {
       commit('events/RESTORE', data.events, { root: true })
       commit('nations/RESTORE', data.nations, { root: true })
       commit('stats/RESTORE', data.stats, { root: true })
-      commit('fog/RESTORE', deserializeFog(data.fog), { root: true })
+      commit('fog/RESTORE', data.fog, { root: true })
+      commit('camera/SET_POSITION', data.camera, { root: true })
       dispatch('engine/start', null, { root: true })
       return true
     },
